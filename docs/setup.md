@@ -1,223 +1,207 @@
 # Ligar a app à tua Google Sheet — passo a passo
 
-A app foi feita para a tua Sheet **"O meu dinheiro"** tal como ela é:
-folhas `Resumo`, `Gastos` e `Definições` — mais uma folha nova
-**`Ganhos`**, criada pelo script na primeira utilização (ver §1).
-Nada do que já existe é renomeado nem reorganizado. A app funciona
-já sem isto (modo local, tudo no telemóvel); estes passos ligam-na
-às **Gastos** e aos **Ganhos** para os registos entrarem
-automaticamente e o Resumo os contar.
+A app funciona já sozinha (tudo fica guardado no telemóvel). Estes
+passos fazem-na escrever também na tua Sheet **"O meu dinheiro"**:
+cada gasto entra na folha **Gastos**, cada ganho na folha **Ganhos**,
+e o **Resumo** passa a contá-los nos totais do mês — incluindo os
+valores que escreveste à mão.
 
-## Como a tua Sheet funciona (e onde a app encaixa)
+Faz os passos 1–6 num computador (demora uns 10 minutos) e só no fim
+ligas o telemóvel.
 
-- **Gastos** — o registo: `Data | Descrição | Categoria | Valor (€) |
-  Caixa (automático)`. A app preenche Data, Descrição, Categoria e
-  Valor; a Caixa continua a vir da fórmula que já lá está
-  (Categoria → Definições → TENHOS/QUEROS).
-- **Resumo** — lê as Gastos com SOMAIIFS por mês e por Caixa
-  (limites de 50% TENHOS / 15% QUEROS / 35% POUPANÇAS sobre os GANHOS).
-  Linhas novas nas Gastos (entre 2 e 1000) entram nos totais sem
-  tocares em nada.
-- **Ganhos** (nova) — o registo dos ganhos: `Data | Descrição |
-  Valor (€)`. No modo **Ganho** da app, cada ganho entra aqui.
-  A função de setup `ligarResumoAosGanhos()` (§1) faz o Resumo somar
-  esta folha nos GANHOS de cada mês.
-- **GANHOS** (Resumo, linha 5, células amarelas) — depois do setup,
-  as células vazias passam a ser somas dos Ganhos do mês. Valores
-  que já lá escreveste à mão ficam como estão (o setup só preenche
-  vazios e lista o resto — ver §1).
-- **Definições!B6 (Ano)** decide a que ano os meses do Resumo se
-  referem. Confirma que tem o ano certo — registos de outro ano não
-  entram nos meses. A app lê este ano da Sheet através da ligação
-  e avisa só quando o consegue ler; não há ano nenhum no `config.js`
-  para manter sincronizado.
+## 0. Primeiro, uma cópia para experimentar
 
-## 1. O que o script acrescenta (e o que nunca toca)
+Sem pressa e sem medo: faz tudo numa cópia antes de mexer na Sheet
+verdadeira.
 
-O `appsscript/Code.gs` escreve nas folhas **Gastos** e **Ganhos**,
-linhas 2–1000, e — só quando lhe pedires com a função de setup —
-preenche as células vazias do Resumo (§1, fim). Em concreto:
+1. Se o teu ficheiro ainda for um `.xlsx`, abre-o e escolhe
+   **File → Save as Google Sheets** (Guardar como Google Sheets).
+   Isto cria uma cópia Google Sheets nativa — o script só funciona
+   dentro de uma Sheet Google, não num `.xlsx`.
+2. Nessa cópia Google Sheets: **File → Make a copy** (Fazer uma
+   cópia) e dá-lhe um nome como `O meu dinheiro (teste)`.
+3. Faz os passos 1–6 todos nessa cópia de teste e confirma com os
+   testes do passo 7. Quando estiver tudo a funcionar, repete os
+   mesmos passos na Sheet verdadeira (são 5 minutos — o script vive
+   dentro de cada folha, por isso pasta-se em cada uma).
 
-- Primeira linha com Data/Descrição/Categoria/Valor vazios: escreve
-  data (formato `dd/mm/yyyy`), descrição, categoria e valor
-  (formato `#,##0.00" €"`), tal e qual as linhas existentes.
-- Se a célula da **Caixa (automático)** dessa linha estiver vazia,
-  escreve a mesma fórmula que as outras linhas já usam. Se já tiver
-  fórmula, não lhe toca.
-- Coluna **F** (Gastos) e **D** (Ganhos): na primeira utilização
-  cria o cabeçalho `_app_id` e guarda em cada linha o id do registo
-  vindo da app. Serve para a app não duplicar linhas quando reenvia
-  após uma falha de rede — e para apagar (ver abaixo) só a linha
-  certa. Todas as fórmulas da tua Sheet usam A:E nas Gastos — a
-  coluna F não as afeta. São as únicas cabeçalhos novos.
-- **Folha Ganhos**: se não existir, o script cria-a com o mesmo
-  aspeto da Gastos (cabeçalhos `Data | Descrição | Valor (€) |
-  _app_id` em verde, larguras 14/34/14/18, primeira linha
-  congelada). **Se já existir uma folha chamada Ganhos, não lhe
-  toca.** Os ganhos da app são escritos nas linhas 2–1000, tal
-  qual os gastos (data `dd/mm/yyyy`, valor `#,##0.00" €"`).
-- **Apagar um registo na app** apaga também na Sheet: o script
-  procura o `_app_id` nas duas folhas e **limpa só as células de
-  entrada dessa linha** (A:D e F nas Gastos; A:C e D nos Ganhos).
-  A linha não é apagada nem as fórmulas são tocadas (a Caixa da
-  coluna E fica intacta), por isso os intervalos do Resumo não
-  mudam. Linhas que escreveste à mão não têm `_app_id` e **nunca**
-  são encontradas nem tocadas.
-- **Totais do mês (só leitura):** `GET ?action=summary&secret=…&month=1..12`
-  devolve GANHOS, TENHOS/QUEROS gasto e limites, poupança possível
-  e % poupada lidos do **Resumo**, mais as percentagens de
-  **Definições!B2:B4**. É isto que a app mostra no Início quando
-  está ligada (somando só o que ainda não foi confirmado na Sheet,
-  para nunca contar duas vezes); fica em cache no telemóvel e, sem
-  ligação, a app usa os registos do telemóvel.
-- **Setup `ligarResumoAosGanhos()`** (corres uma vez no editor,
-  §2): garante a folha Ganhos e, em `Resumo!B5:M5`, escreve a
-  fórmula de soma dos Ganhos do mês **só nas células vazias**.
-  Células já ligadas ficam iguais; células com valores escritos à
-  mão **não são alteradas** e ficam listadas no registo de execução
-  (o que vires em *Execution log* é a lista para decidires: se
-  alguma devia ser a soma desse mês, apaga o valor nessa célula e
-  corre a função outra vez). Correr a função duas vezes é seguro.
-- Valida a Categoria contra `Definições!A9:A20`. Categorias fora da
-  lista levariam Caixa "?" e sairiam dos totais, por isso a app só
-  oferece as 12 categorias de lá (mais "+ Nova" não existe na app:
-  para uma categoria nova, primeiro Definições — ver §7).
+## 1. Confirmar o ano na Definições
+
+Na tua Sheet, abre a folha **Definições** e vê a célula **B6 (Ano)**:
+deve ter o ano para o qual queres os meses do Resumo (por exemplo,
+o ano em curso). Os meses do Resumo referem-se a esse ano — um
+registo de outro ano fica guardado, mas não entra em nenhum mês.
 
 ## 2. Colar o script
 
-1. Na tua Sheet: **Extensions → Apps Script** (Extensões → Apps Script).
+1. Na Sheet (a cópia de teste): menu **Extensions → Apps Script**
+   (Extensões → Apps Script). Abre o editor.
 2. Apaga o `function myFunction()` que lá está.
-3. Cola o conteúdo de `appsscript/Code.gs` deste repositório.
-4. (Opcional) Em **Project settings** (engrenagem) confirma que o
-   fuso horário está `Europe/Lisbon`.
-5. **Liga os Ganhos ao Resumo (uma vez):** escolhe
-   `ligarResumoAosGanhos` na lista de funções e prime **Run**.
-   Isto cria a folha **Ganhos** (se ainda não existir) e preenche
-   as células vazias de `Resumo!B5:M5` com as somas dos Ganhos.
-   No *Execution log* vês o que foi ligado — e, se houver, a lista
-   de células com valores escritos à mão que **não** foram mexidas
-   (resolve-as na Sheet como explicado no §1).
+3. Copia o conteúdo do ficheiro `appsscript/Code.gs` do
+   repositório da app (github.com/ctrlMarcio/financas-joaninas →
+   ficheiro `Code.gs` → copiar tudo) e cola no editor, substituindo
+   o que lá está.
+4. Guarda com o ícone do disquete (ou Ctrl+S) e, se perguntar o
+   nome do projeto, chama-lhe `O meu dinheiro`.
 
-## 3. Definir a secret
+## 3. Escolher a tua palavra-passe
 
-A secret é uma palavra-passe partilhada entre a app e o script. Sem
-ela, qualquer pessoa com o URL poderia escrever nas Gastos.
+É uma palavra-passe partilhada só entre a app e este script — quem
+tiver o endereço **e** esta palavra-passe consegue escrever linhas
+na Sheet, por isso tem de ser só tua.
 
-1. No Apps Script: **Project settings** (engrenagem) →
-   **Script properties** → **Add script property**.
-2. Property: `SECRET` · Value: uma frase tua, longa o suficiente
-   (nunca uma frase de exemplo). Guarda-a: é a mesma que vais pôr
-   na app no §5.
+1. No editor Apps Script: **Project settings** (a engrenagem à
+   esquerda) → **Script properties** → **Add script property**.
+2. Property: `SECRET`
+   Value: uma frase longa inventada por ti (por exemplo, três ou
+   quatro palavras com um número pelo meio — o que interessa é que
+   seja longa e só tua).
+3. **Nunca uses uma frase de exemplo de um guia** (incluindo
+   exemplos de versões antigas desta documentação): inventa outra.
+4. Guarda a frase num sítio seguro: vais escrevê-la na app no
+   passo 6, exatamente igual.
 
-## 4. Publicar o web app
+## 4. Correr a função de preparação (uma vez)
 
-1. **Deploy → New deployment** → engrenagem junto a "Select type" →
-   **Web app**.
-2. Description: `Finanças Joaninas v1`.
-3. **Execute as:** `Me`.
-4. **Who has access:** `Anyone` (o telemóvel precisa de conseguir
-   chamar sem login Google; quem protege a escrita é a secret).
-5. **Deploy.** Autoriza o acesso pedido ("Review permissions" →
-   a tua conta → Advanced → ir ao projeto → Allow).
-6. Copia o **Web app URL** (acaba em `/exec`).
+Isto cria a folha **Ganhos** (se ainda não existir) e liga-a ao
+Resumo, para os ganhos entrarem nos GANHOS de cada mês.
 
-> Cada vez que mudares o `Code.gs`, faz **Deploy → Manage deployments
-> → Edit → New version**; sem isso continua a servir a versão antiga.
+1. Na barra de ferramentas do editor, escolhe a função
+   `ligarResumoAosGanhos` na lista e prime o botão **Run**.
+2. **Primeira vez:** o Google mostra um ecrã de autorizações.
+   É normal para scripts teus: **Review permissions** → escolhe a
+   tua conta → **Advanced** → **Go to the project** → **Allow**.
+   O script só acede a esta própria spreadsheet.
+3. No fim, vê o **Execution log** (em baixo): deve dizer que a
+   folha Ganhos foi criada (ou já existia) e que células do Resumo
+   foram ligadas. Se alguma célula dos GANHOS (linha 5 do Resumo)
+   já tiver um valor escrito à mão, o log lista-a como **não
+   alterada** — a função só preenche células vazias. Se quiseres
+   que esse mês passe a somar a folha Ganhos, apaga o valor nessa
+   célula e corre a função outra vez. Correr duas vezes é seguro.
 
-## 5. Ligar a app (só no telemóvel)
+## 5. Publicar o web app (a "ponte" para o telemóvel)
 
-Os ficheiros publicados ficam sem URL nem secret. No iPhone:
-
-1. Abre a app e toca na **engrenagem ⚙️** (canto superior direito) →
-   ecrã **"A tua Sheet"**.
-2. Cola o endereço do passo 4 (acaba em `/exec`) e a mesma
+1. **Deploy → New deployment** → junto a "Select type", prime a
+   engrenagem e escolhe **Web app**.
+2. Description: `O meu dinheiro`
+3. **Execute as:** `Me`
+4. **Who has access:** `Anyone` — o telemóvel precisa de falar com
+   o script sem login Google; quem protege a escrita é a tua
    palavra-passe do passo 3.
-3. **Guardar ligação** → **Testar ligação**. O teste é de leitura
-   (não escreve linha nenhuma na Sheet): confirma que o endereço
-   responde **e** que a palavra-passe confere, e lê o ano de
-   `Definições!B6`, que fica guardado neste telemóvel para o aviso
-   de ano. Sem leitura do ano, a app não mostra esse aviso.
-4. Os registos já guardados no telemóvel sobem também — e um
-   registo só aparece como sincronizado quando a Sheet confirma
-   esse registo (`ok` com o seu id). Se algo falhar (palavra errada,
-   folha cheia, sem rede…), a app diz porquê em linguagem simples
-   e mostra **Tentar outra vez**; nada fica "guardado" à falsa fé.
+5. Prime **Deploy**. Se voltar o ecrã de autorizações, autoriza
+   como no passo 4.
+6. Copia o **Web app URL** — acaba em `/exec`. Este é o "Endereço
+   da ligação" para o passo 6.
 
-Alternativa por link privado: envia-te um link com o fragmento
-preenchido e abre-o uma vez (pode apagar a mensagem a seguir):
+> Se um dia alterares o `Code.gs`, tens de fazer **Deploy → Manage
+> deployments → Edit → New version**; sem isso, continua a servir a
+> versão antiga.
 
-```
-https://<a-tua-app>/#sheet=https%3A%2F%2Fscript.google.com%2Fmacros%2Fs%2FXXXX%2Fexec&secret=a-tua-secret
-```
+## 6. Ligar no telemóvel
 
-A app guarda a ligação, apaga o fragmento do URL e mostra
-"Sheet ligada ✓". O fragmento nunca é enviado ao servidor.
-Confirma no ícone instalado se diz "Ligado"; se disser modo local,
-usa os campos dentro da app (passos 1–3).
+1. Abre a app no iPhone e toca no separador **Sheet** (em baixo,
+   à direita).
+2. Em **Endereço da ligação**, cola o URL do passo 5 (acaba em
+   `/exec`). Em **Palavra-passe**, escreve a frase do passo 3.
+3. Toca em **Guardar ligação** e depois em **Testar ligação**. O
+   teste só lê (não escreve nada na Sheet): confirma que o
+   endereço responde e que a palavra-passe confere, e lê o ano da
+   Definições para o aviso de ano.
+4. Fica "Ligada!" — os registos que já estavam no telemóvel sobem
+   também. Um registo só aparece como sincronizado quando a Sheet
+   confirma esse registo; se algo falhar, a app diz porquê em
+   linguagem simples e mostra **Tentar outra vez**.
 
-Para uma instalação privada (não pública) também podes preencher
-`sheetEndpointUrl`/`sharedSecret` em `config.js` — nunca numa
-publicação pública, porque o ficheiro fica legível por qualquer
-visitante.
+## 7. Testar (na cópia de teste, e outra vez na verdadeira)
 
-## 6. Testar
+1. Abre o URL `/exec` no browser do computador: deve aparecer
+   `{"ok":true,"service":"financas-joaninas","year":<o ano da B6>}`.
+2. Na app: botão **＋** → escreve `1,00 €` no teclado → **Continuar**
+   → deixa a categoria **Supermercado** → **Guardar gasto**.
+   Em segundos, nas **Gastos** da Sheet aparece uma linha nova
+   (com a Caixa certa na coluna E) e os totais do mês no **Início**
+   incluem-na.
+3. Repete com um ganho: **＋** → modo **Ganho** → `1,00 €` →
+   **Continuar** → **Guardar ganho**. Deve aparecer nas **Ganhos**
+   e somar aos GANHOS do mês no Resumo.
+4. Apaga um desses registos da app: em **Histórico**, toca no
+   caixote do lixo. Na Sheet, a linha correspondente fica com as
+   células de entrada limpas (a linha e as fórmulas ficam). Toca
+   em **Anular** logo a seguir: o registo volta e reaparece na
+   Sheet.
+5. Toca na pílula do mês (**Movimentos → mês**) e muda de mês:
+   o cartão do mês e a lista mudam para esse mês.
 
-1. Abre o URL `/exec` no browser →
-   `{"ok":true,"service":"financas-joaninas","year":<ano de Definições!B6>}`.
-2. Na app, guarda um gasto de teste (ex.: Supermercado, 1 €). Nas
-   **Gastos** deve aparecer uma linha nova em segundos, com a Caixa
-   certa na coluna E; no **Resumo**, o gasto do mês sobe. Guarda
-   também um ganho de teste no modo **Ganho**: deve aparecer nas
-   **Ganhos** e, depois do setup do §2, o GANHOS do mês no Resumo
-   passa a incluí-lo.
-3. Apaga um desses registos na app: a linha correspondente deve
-   ficar com as células de entrada limpas na Sheet (a linha e as
-   fórmulas ficam). Toca em **Anular** logo a seguir: o registo
-   volta ao telemóvel e reaparece na Sheet.
-4. Se ficar "a aguardar sincronização", a app mostra a razão por
-   baixo do formulário — segue-a (URL com `/exec`? secret igual
-   nos dois sítios? categoria em Definições? folha cheia?) e toca
-   em **Tentar outra vez**.
+## 8. Instalar no iPhone
 
-## 7. Estender (com cuidado nos intervalos fixos)
+1. No **Safari** do iPhone, abre o endereço da app
+   (ctrlmarcio.github.io/financas-joaninas).
+2. Toca no botão **Partilhar** (o quadrado com a seta para cima) →
+   **Adicionar ao ecrã principal** → **Adicionar**.
+3. Abre a app pelo ícone novo no ecrã principal — é aí que ela
+   fica guardada e funciona como uma app normal. As atualizações
+   chegam sozinhas quando a abrires outra vez (pode ser preciso
+   fechá-la e abri-la uma segunda vez).
 
-- **Colunas novas nas Gastos:** à direita da F, o que quiseres — as
-  fórmulas do Resumo só leem A:E (2:1000), não são afetadas.
-- **Categoria nova:** três sítios têm de concordar — `Definições`
-  (linhas 9–20), `config.js` da app, e os intervalos `A9:A20` /
-  linhas 20–31 do Resumo + fórmula da coluna E. Sem mexer nesses
-  intervalos, uma categoria nova em Definições não flui para o
-  Resumo. Mexe com calma e testa com um gasto de 1 €.
-- **Limite de linhas:** os intervalos do Resumo acabam na linha
-  1000 das Gastos **e** dos Ganhos. O script recusa escrever depois
-  disso em vez de pôr linhas invisíveis nos totais; nessa altura, estende os
-  intervalos do Resumo (e o `LAST_ROW` no `Code.gs`) em conjunto.
-- **Análises no Resumo:** já tens mais/menos por Caixa e por
-  categoria; gráficos sobre as linhas 20–31 são o passo natural.
+## No dia a dia
 
-## 8. Limites honestos da v1
+- **＋** (botão redondo do meio) abre a folha de adicionar: passo 1
+  é o montante no teclado próprio; **Continuar**; passo 2 é a
+  categoria, a descrição (opcional), a data e **Guardar**.
+  Toca no montante no passo 2 para voltar atrás e corrigir o valor.
+  Para um ganho, muda para o modo **Ganho** no topo da folha.
+- Separadores em baixo: **Início** (mês e movimentos do mês),
+  **Histórico** (todos os registos; é aqui que se apaga, com
+  **Anular** para voltar atrás) e **Sheet** (ligação e definições).
+- Sem rede, a app guarda tudo no telemóvel e sincroniza quando a
+  rede voltar.
+- Se guardares um registo com um ano diferente do da Definições
+  (B6) e a app já tiver lido esse ano da Sheet, ela avisa na folha
+  — o registo fica guardado, mas não entra nos meses do Resumo.
 
-- Apagar na app apaga nos dois sítios: a linha da Sheet é encontrada
-  só pelo `_app_id` e tem as células de entrada limpas (a linha e as
-  fórmulas ficam; pode voltar a ser escrita por um registo novo).
-  Sem rede, o apagar fica enfileirado e confirma-se quando a rede
-  voltar. O "Anular" imediato repõe o registo no telemóvel e volta
-  a escrevê-lo na Sheet com o mesmo id (pode acabar noutra linha —
-  os totais do Resumo não mudam). Com a ligação desligada, apagar é
-  só no telemóvel e a linha fica na Sheet. Linhas escritas à mão na
-  Sheet nunca são apagadas pela app.
-- Registos com um ano diferente de `Definições!B6` ficam nas Gastos
-  ou Ganhos mas não entram em nenhum mês do Resumo. A app lê o ano
-  da Sheet através da ligação (cache neste telemóvel) e avisa só
-  quando o conhece; sem leitura do ano, não há aviso.
-- Os GANHOS do Resumo (linha 5) somam a folha Ganhos nos meses em
-  que o setup preencheu as células. Valores que já estavam escritos
-  à mão nessas células foram preservados e listados no registo de
-  execução do setup — esses meses continuam manuais até apagares o
-  valor e correres `ligarResumoAosGanhos()` outra vez.
-- Registos antigos da app (categorias inventadas da v1) ficam só no
-  telemóvel: não estão em Definições e a Sheet recusá-los-ia.
-- Sem rede, a app guarda no telemóvel e sincroniza quando voltar.
-- A secret no telemóvel é um cadeado simples, não uma conta Google:
-  quem tiver URL + secret escreve linhas. Uso pessoal, não uses com
-  dados sensíveis de terceiros.
+## Se algo falhar
+
+| O que vês | O que quer dizer / fazer |
+| --- | --- |
+| "a palavra-passe da ligação não confere" | A palavra-passe na app (tab Sheet) ou a `SECRET` no script (passo 3) está diferente. Igualares as duas. |
+| "respondeu com um erro" / erro ao testar | O endereço não é o do web app publicado, ou falta `/exec`, ou a publicação não está **Anyone/Me**. Volta ao passo 5. |
+| "Não consegui chegar à tua Sheet" | Rede fraca/sem rede, ou o endereço está mal colado (sem espaços). Toca em **Tentar outra vez**. |
+| Fica "a aguardar sincronização" | Vê a mensagem por baixo do cartão do mês no Início — diz a razão em linguagem simples. Nada fica marcado como sincronizado à falsa fé. |
+| Ganhos do Resumo não sobem | As células da linha 5 do Resumo têm valores escritos à mão (passo 4): apaga o valor nessas células e corre `ligarResumoAosGanhos()` outra vez. Seguido de **Deploy → New version** só se alterares o código. |
+
+## Segurança, em curto
+
+- Quem tiver o endereço `/exec` **e** a palavra-passe escreve na
+  Sheet. Não partilhes nenhum dos dois; a palavra-passe pode ser
+  trocada quando quiseres (passo 3 na Sheet + campo novo na app).
+- Para desligar só o telemóvel: tab **Sheet** → **Desligar esta
+  Sheet**. Os registos já guardados no telemóvel ficam lá.
+- A app guardada fica sem endereço nem palavra-passe nos ficheiros
+  publicados — só existem neste telemóvel.
+
+## O que o script faz (e não faz)
+
+- Escreve só nas folhas **Gastos** e **Ganhos**, linhas 2–1000
+  (os intervalos do Resumo): primeiro a linha com as células de
+  entrada vazias. Nas Gastos escreve Data, Descrição, Categoria e
+  Valor; a Caixa (coluna E) vem da fórmula habitual — o script só
+  a escreve se a célula estiver vazia. Valida a categoria contra
+  `Definições!A9:A20`; fora da lista, recusa.
+- Cria a folha **Ganhos** com cabeçalhos `Data | Descrição |
+  Valor (€) | _app_id` apenas se ela não existir; se já existir,
+  não lhe toca.
+- Guarda o id de cada registo da app numa coluna `_app_id`
+  (F nas Gastos, D nos Ganhos) — é o que evita duplicados ao
+  reenviar após uma falha e permite apagar **só a linha certa**
+  (limpa as células de entrada dessa linha; linhas escritas à mão
+  não têm `_app_id` e nunca são tocadas).
+- Quando a app está ligada, o **Início** lê os totais do mês do
+  **Resumo** (GANHOS, gastos e limites, sobra) e das percentagens
+  da **Definições** — incluindo valores escritos à mão — somando
+  apenas o que ainda não foi confirmado na Sheet. Sem ligação,
+  usa os registos do telemóvel e esconde limites/sobra quando os
+  ganhos são desconhecidos.
+- Nunca apaga linhas nem mexe em fórmulas existentes, e nunca
+  escreve depois da linha 1000 (o script recusa em vez de pôr
+  linhas invisíveis nos totais).

@@ -1,7 +1,7 @@
 // Cache do ecrã para abrir offline. Os registos vivem no localStorage,
 // por isso a app funciona sem rede mesmo antes de este cache existir.
 // Ao alterar ficheiros, sobe a versão (v1 -> v2) para forçar atualização.
-var CACHE = "joaninas-v9";
+var CACHE = "joaninas-v10";
 var SHELL = [
   "./",
   "index.html",
@@ -13,8 +13,8 @@ var SHELL = [
   "icons/icon.svg",
   "icons/icon-192.png",
   "icons/icon-512.png",
-  "fonts/Fredoka-500.woff2",
-  "fonts/Mulish-400.woff2",
+  "fonts/SpaceGrotesk-500.woff2",
+  "fonts/Inter-400.woff2",
 ];
 
 self.addEventListener("install", function (event) {

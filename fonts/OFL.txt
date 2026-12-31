@@ -1,11 +1,11 @@
-Font licences for the bundled woff2 files in this folder (festa direction).
+Font licences for the bundled woff2 files in this folder (bolso direction).
 All fonts below are published under the SIL Open Font License 1.1, which allows bundling/redistribution with the licence text kept. Full licence texts follow.
 
 
-===== Fredoka — SIL Open Font License 1.1 =====
-Bundled file: fonts/Fredoka-500.woff2 (variable font, latin subset, from Google Fonts).
+===== Space Grotesk — SIL Open Font License 1.1 =====
+Bundled file: fonts/SpaceGrotesk-500.woff2 (variable font, latin subset, from Google Fonts).
 
-Copyright 2016 The Fredoka Project Authors (https://github.com/hafontia/Fredoka-One)
+Copyright 2020 The Space Grotesk Project Authors (https://github.com/floriankarsten/space-grotesk)
 
 This Font Software is licensed under the SIL Open Font License, Version 1.1.
 This license is copied below, and is also available with a FAQ at:
@@ -100,14 +100,14 @@ FROM, OUT OF THE USE OR INABILITY TO USE THE FONT SOFTWARE OR FROM
 OTHER DEALINGS IN THE FONT SOFTWARE.
 
 
-===== Mulish — SIL Open Font License 1.1 =====
-Bundled file: fonts/Mulish-400.woff2 (variable font, latin subset, from Google Fonts).
+===== Inter — SIL Open Font License 1.1 =====
+Bundled file: fonts/Inter-400.woff2 (variable font, latin subset, from Google Fonts).
 
-Copyright 2016 The Mulish Project Authors (https://github.com/googlefonts/mulish)
+Copyright 2020 The Inter Project Authors (https://github.com/rsms/inter)
 
 This Font Software is licensed under the SIL Open Font License, Version 1.1.
 This license is copied below, and is also available with a FAQ at:
-http://scripts.sil.org/OFL
+https://scripts.sil.org/OFL
 
 
 -----------------------------------------------------------

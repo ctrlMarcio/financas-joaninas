@@ -108,8 +108,8 @@ Resumo, para os ganhos entrarem nos GANHOS de cada mês.
 > feita no Safari pode não aparecer no ícone. Quando passares da cópia
 > de teste para a Sheet verdadeira, apaga primeiro os registos de teste.
 
-1. Abre a app pelo ícone no iPhone e toca na **engrenagem** no canto superior
-   direito do Início (abre o ecrã **A tua Sheet**).
+1. Abre a app pelo ícone no iPhone e toca no separador **Ajustes**
+   (em baixo, à direita; abre o ecrã **A tua Sheet**).
 2. Em **Endereço da ligação**, cola o URL do passo 5 (acaba em
    `/exec`). Em **Palavra-passe**, escreve a frase do passo 3.
 3. Toca em **Guardar ligação** e depois em **Testar ligação**. O
@@ -165,8 +165,8 @@ Resumo, para os ganhos entrarem nos GANHOS de cada mês.
   mês ou por ano; com a Sheet ligada, são os valores calculados
   pelo Resumo dela, incluindo os escritos à mão) e **Histórico**
   (todos os registos; é aqui que se apaga, com **Anular** para
-  voltar atrás). A engrenagem no topo do Início e o separador
-  **Ajustes** abrem o ecrã **A tua Sheet** (ligação e definições).
+  voltar atrás). O separador **Ajustes** abre o ecrã **A tua Sheet**
+  (ligação e definições).
 - Sem rede, a app guarda tudo no telemóvel e sincroniza quando a
   rede voltar.
 - Se guardares um registo com um ano diferente do da Definições
@@ -177,7 +177,7 @@ Resumo, para os ganhos entrarem nos GANHOS de cada mês.
 
 | O que vês | O que quer dizer / fazer |
 | --- | --- |
-| "a palavra-passe da ligação não confere" | A palavra-passe na app (ecrã da Sheet, pela engrenagem) ou a `SECRET` no script (passo 3) está diferente. Igualares as duas. |
+| "a palavra-passe da ligação não confere" | A palavra-passe na app (separador Ajustes) ou a `SECRET` no script (passo 3) está diferente. Igualares as duas. |
 | "respondeu com um erro" / erro ao testar | O endereço não é o do web app publicado, ou falta `/exec`, ou a publicação não está **Anyone/Me**. Volta ao passo 5. |
 | "Não consegui chegar à tua Sheet" | Rede fraca/sem rede, ou o endereço está mal colado (sem espaços). Toca em **Tentar outra vez**. |
 | Fica "a aguardar sincronização" | Vê a mensagem por baixo do cartão do mês no Início — diz a razão em linguagem simples. Nada fica marcado como sincronizado à falsa fé. |
@@ -189,8 +189,8 @@ Resumo, para os ganhos entrarem nos GANHOS de cada mês.
 - Quem tiver o endereço `/exec` **e** a palavra-passe escreve na
   Sheet. Não partilhes nenhum dos dois; a palavra-passe pode ser
   trocada quando quiseres (passo 3 na Sheet + campo novo na app).
-- Para desligar só o telemóvel: ecrã da **Sheet** (engrenagem no
-  Início) → **Desligar esta Sheet**. Os registos já guardados no telemóvel ficam lá.
+- Para desligar só o telemóvel: separador **Ajustes** → **Desligar
+  esta Sheet**. Os registos já guardados no telemóvel ficam lá.
 - A app guardada fica sem endereço nem palavra-passe nos ficheiros
   publicados — só existem neste telemóvel.
 

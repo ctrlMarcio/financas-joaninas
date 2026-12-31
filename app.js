@@ -83,7 +83,11 @@
     poupTrack: document.getElementById("poupTrack"),
     poupBar: document.getElementById("poupBar"),
     poupMetaLine: document.getElementById("poupMetaLine"),
-    poupGanhosLine: document.getElementById("poupGanhosLine"),
+    poupCols: document.getElementById("poupCols"),
+    poupColGanhos: document.getElementById("poupColGanhos"),
+    poupColTenhos: document.getElementById("poupColTenhos"),
+    poupColQueros: document.getElementById("poupColQueros"),
+    yLegendNeg: document.getElementById("yLegendNeg"),
     resumoMonthBody: document.getElementById("resumoMonthBody"),
     resumoYearBody: document.getElementById("resumoYearBody"),
     rTenhosVal: document.getElementById("rTenhosVal"),
@@ -102,6 +106,8 @@
     rYearQuerosVal: document.getElementById("rYearQuerosVal"),
     rYearQuerosLine: document.getElementById("rYearQuerosLine"),
     resumoCatsYear: document.getElementById("resumoCatsYear"),
+    resumoCatsToggle: document.getElementById("resumoCatsToggle"),
+    resumoCatsYearToggle: document.getElementById("resumoCatsYearToggle"),
     emObjetivo: document.getElementById("emObjetivo"),
     emGuardado: document.getElementById("emGuardado"),
     emFalta: document.getElementById("emFalta"),
@@ -110,7 +116,6 @@
     tabHome: document.getElementById("tabHome"),
     tabHistory: document.getElementById("tabHistory"),
     tabAdd: document.getElementById("tabAdd"),
-    openSettings: document.getElementById("openSettings"),
     brandSub: document.getElementById("brandSub"),
     addOverlay: document.getElementById("addOverlay"),
     addDim: document.getElementById("addDim"),
@@ -200,6 +205,8 @@
     resumoMode: "month",
     resumoTouched: false,
     resumoNeedsUpdate: null,
+    resumoCatsOpen: false,
+    resumoYearCatsOpen: false,
   };
 
   function loadHintDismissed() {
@@ -212,10 +219,12 @@
   // ---------- formatação pt-PT ----------
 
   function groupInt(intPart) {
-    return String(intPart).replace(/\B(?=(\d{3})+(?!\d))/g, " ");
+    return String(intPart).replace(/\B(?=(\d{3})+(?!\d))/g, "\u00A0");
   }
   function fmtNum(amount) {
-    var parts = Number(amount || 0).toFixed(2).split(".");
+    var rounded = Math.round(Number(amount || 0) * 100) / 100;
+    if (rounded === 0) rounded = 0; // nunca "-0,00"
+    var parts = rounded.toFixed(2).split(".");
     return groupInt(parts[0]) + "," + parts[1];
   }
   function fmtCents(cents) {
@@ -284,7 +293,6 @@
   els.tabResumo.addEventListener("click", function () { showView("resumo"); });
   els.tabHistory.addEventListener("click", function () { showView("history"); });
   els.tabSettings.addEventListener("click", function () { showView("sheet"); });
-  els.openSettings.addEventListener("click", function () { showView("sheet"); });
   els.tabAdd.addEventListener("click", function () {
     setMode("expense");
     showStep(1);
@@ -403,7 +411,7 @@
   }
   function renderAmount() {
     els.amountVal.textContent = fmtCents(centsNow());
-    els.amountVal2.textContent = fmtCents(centsNow()) + " €";
+    els.amountVal2.textContent = fmtCents(centsNow()) + "\u00A0€";
   }
   function setCents(cents) {
     var c = Math.max(0, Math.min(MAX_CENTS, Math.round(cents)));
@@ -508,12 +516,12 @@
     els.monthBtnLabel.textContent = cap(MONTHS_LONG[m - 1]);
 
     els.ganhosPlus.hidden = !ov.incomeKnown;
-    els.sumGanhos.textContent = fmtNum(ov.ganhos || 0) + " €";
+    els.sumGanhos.textContent = fmtNum(ov.ganhos || 0) + "\u00A0€";
 
-    els.sumTenhos.textContent = fmtNum(ov.tenhosGasto) + " €";
-    els.sumQueros.textContent = fmtNum(ov.querosGasto) + " €";
-    els.tenhosLimite.textContent = ov.tenhosLimite !== null ? "limite " + fmtNum(ov.tenhosLimite) + " €" : "";
-    els.querosLimite.textContent = ov.querosLimite !== null ? "limite " + fmtNum(ov.querosLimite) + " €" : "";
+    els.sumTenhos.textContent = fmtNum(ov.tenhosGasto) + "\u00A0€";
+    els.sumQueros.textContent = fmtNum(ov.querosGasto) + "\u00A0€";
+    els.tenhosLimite.textContent = ov.tenhosLimite !== null ? "limite " + fmtNum(ov.tenhosLimite) + "\u00A0€" : "";
+    els.querosLimite.textContent = ov.querosLimite !== null ? "limite " + fmtNum(ov.querosLimite) + "\u00A0€" : "";
     els.tenhosTrack.hidden = ov.tenhosLimite === null;
     els.querosTrack.hidden = ov.querosLimite === null;
     els.tenhosBar.style.width = barPct(ov.tenhosGasto, ov.tenhosLimite) + "%";
@@ -521,7 +529,7 @@
 
     if (ov.incomeKnown && ov.poupancasPossivel !== null && ov.poupancasPossivel !== undefined) {
       els.sobraRow.hidden = false;
-      els.sobraVal.textContent = fmtNum(ov.poupancasPossivel) + " €";
+      els.sobraVal.textContent = fmtNum(ov.poupancasPossivel) + "\u00A0€";
       var pct = (ov.ganhos > 0)
         ? ov.poupancasPossivel / ov.ganhos
         : ov.pctPoupada;
@@ -587,7 +595,7 @@
     right.className = "right";
     var amt = document.createElement("div");
     amt.className = "amt" + (income ? " ganho" : "");
-    amt.innerHTML = (income ? "+" : "−") + fmtNum(entry.amount) + " <small>€</small>";
+    amt.innerHTML = (income ? "+" : "−") + fmtNum(entry.amount) + "&nbsp;<small>€</small>";
     right.appendChild(amt);
     var cx = document.createElement("div");
     if (income) {
@@ -721,13 +729,14 @@
   // fórmulas dela), mais os registos por sincronizar. Sem ligação:
   // os registos do telemóvel, com a nota do que a Sheet acrescenta.
 
-  function rMoney(v) { return fmtNum(v) + " €"; }
+  function rMoney(v) { return fmtNum(v) + "\u00A0€"; }
   function rPct(frac) { return Math.round(frac * 100) + "%"; }
 
   function boxLine(gasto, limite, sobra, incomeKnown) {
     if (limite === null || limite === undefined) {
       return incomeKnown ? "limite: —" : "sem ganho registado neste período";
     }
+    if (sobra < 0) return "limite " + rMoney(limite) + " · acima do limite em " + rMoney(-sobra);
     return "limite " + rMoney(limite) + " · sobra " + rMoney(sobra);
   }
 
@@ -751,7 +760,7 @@
     right.className = "right";
     var amt = document.createElement("div");
     amt.className = "amt";
-    amt.innerHTML = "−" + fmtNum(value) + " <small>€</small>";
+    amt.innerHTML = (value > 0 ? "−" : "") + fmtNum(value) + "&nbsp;<small>€</small>";
     right.appendChild(amt);
     if (cat.box) {
       var cx = document.createElement("div");
@@ -763,11 +772,17 @@
     return li;
   }
 
-  function fillCats(ul, cats, values) {
+  function fillCats(ul, cats, values, expanded, toggleEl) {
     ul.innerHTML = "";
     var pairs = cats.map(function (c, i) { return { c: c, v: values[i] || 0 }; });
     pairs.sort(function (a, b) { return b.v - a.v; });
-    pairs.forEach(function (pr) { ul.appendChild(catRowRes(pr.c, pr.v)); });
+    var shown = expanded ? pairs : pairs.filter(function (pr) { return pr.v > 0; });
+    shown.forEach(function (pr) { ul.appendChild(catRowRes(pr.c, pr.v)); });
+    if (toggleEl) {
+      var hasHidden = shown.length < pairs.length;
+      toggleEl.hidden = !hasHidden && !expanded;
+      toggleEl.textContent = expanded ? "mostrar menos" : "ver todas";
+    }
   }
 
   function renderResumo() {
@@ -802,6 +817,7 @@
     var ganhos = head.ganhos || 0;
     var incomeKnown = monthMode ? mo.incomeKnown : (totals.poupancasPossivel !== null && totals.poupancasPossivel !== undefined);
     els.poupBig.textContent = (poup === null || poup === undefined) ? "—" : rMoney(poup);
+    els.poupBig.classList.toggle("neg", poup !== null && poup !== undefined && poup < 0);
     if (poup !== null && poup !== undefined && ganhos > 0) {
       els.poupPctLine.textContent = rPct(poup / ganhos) + " do ganho";
     } else if (!incomeKnown) {
@@ -826,8 +842,9 @@
       els.poupMetaLine.textContent = "objetivo " + rMoney(objetivo) + " · " +
         (diff >= 0 ? "acima do objetivo em " + rMoney(diff) : "abaixo do objetivo em " + rMoney(-diff));
     }
-    els.poupGanhosLine.textContent = "ganho " + rMoney(ganhos) +
-      " · Tenhos " + rMoney(head.tenhosGasto || 0) + " · Queros " + rMoney(head.querosGasto || 0);
+    els.poupColGanhos.textContent = rMoney(ganhos);
+    els.poupColTenhos.textContent = rMoney(head.tenhosGasto || 0);
+    els.poupColQueros.textContent = rMoney(head.querosGasto || 0);
 
     if (monthMode) {
       els.rCatMonth.textContent = cap(MONTHS_LONG[state.resumoMonth - 1]);
@@ -840,22 +857,27 @@
       els.rTenhosLine.textContent = boxLine(mo.tenhosGasto, mo.tenhosLimite, mo.tenhosSobra, mo.incomeKnown);
       els.rQuerosLine.textContent = boxLine(mo.querosGasto, mo.querosLimite, mo.querosSobra, mo.incomeKnown);
       fillCats(els.resumoCats, data.categories,
-        data.categories.map(function (c) { return c.months[state.resumoMonth - 1] || 0; }));
+        data.categories.map(function (c) { return c.months[state.resumoMonth - 1] || 0; }),
+        state.resumoCatsOpen, els.resumoCatsToggle);
     } else {
       els.rYearGanhos.textContent = rMoney(totals.ganhos || 0);
       els.rYearAvgLine.textContent = "média por mês: ganhos " + rMoney((totals.ganhos || 0) / 12) +
         (totals.poupancasPossivel !== null ? " · poupança " + rMoney(totals.poupancasPossivel / 12) : "");
       var maxG = 0;
       data.months.forEach(function (m) { if ((m.ganhos || 0) > maxG) maxG = m.ganhos; });
+      els.yLegendNeg.hidden = !data.months.some(function (m) {
+        return m.poupancasPossivel !== null && m.poupancasPossivel !== undefined && m.poupancasPossivel < 0;
+      });
       els.yearChart.innerHTML = "";
       data.months.forEach(function (m, idx) {
         var col = document.createElement("button");
         col.type = "button";
         col.className = "ycol";
-        col.setAttribute("aria-label", cap(MONTHS_LONG[idx]) + ": ganho " + rMoney(m.ganhos || 0));
+        col.setAttribute("aria-label", cap(MONTHS_LONG[idx]) + ": ganho " + rMoney(m.ganhos || 0) +
+          ", poupança " + ((m.poupancasPossivel === null || m.poupancasPossivel === undefined) ? "—" : rMoney(m.poupancasPossivel)));
         var h = maxG > 0 ? Math.round(((m.ganhos || 0) / maxG) * 100) : 0;
         var bar = document.createElement("span");
-        bar.className = "ybar";
+        bar.className = "ybar" + ((m.poupancasPossivel !== null && m.poupancasPossivel !== undefined && m.poupancasPossivel < 0) ? " neg" : "");
         bar.style.height = Math.max(h, m.ganhos > 0 ? 4 : 0) + "%";
         if (m.poupancasPossivel !== null && m.poupancasPossivel !== undefined &&
             m.ganhos > 0 && m.poupancasPossivel > 0) {
@@ -880,7 +902,8 @@
       els.rYearTenhosLine.textContent = boxLine(totals.tenhosGasto, totals.tenhosLimite, totals.tenhosSobra, incomeKnown);
       els.rYearQuerosLine.textContent = boxLine(totals.querosGasto, totals.querosLimite, totals.querosSobra, incomeKnown);
       fillCats(els.resumoCatsYear, data.categories,
-        data.categories.map(function (c) { return c.total || 0; }));
+        data.categories.map(function (c) { return c.total || 0; }),
+        state.resumoYearCatsOpen, els.resumoCatsYearToggle);
     }
 
     // Fundo de emergência (linha 33-36 do Resumo).
@@ -917,6 +940,14 @@
     });
   }
 
+  els.resumoCatsToggle.addEventListener("click", function () {
+    state.resumoCatsOpen = !state.resumoCatsOpen;
+    renderResumo();
+  });
+  els.resumoCatsYearToggle.addEventListener("click", function () {
+    state.resumoYearCatsOpen = !state.resumoYearCatsOpen;
+    renderResumo();
+  });
   els.resumoModeMonth.addEventListener("click", function () { setResumoMode("month"); });
   els.resumoModeYear.addEventListener("click", function () { setResumoMode("year"); });
   els.resumoPrev.addEventListener("click", function () {

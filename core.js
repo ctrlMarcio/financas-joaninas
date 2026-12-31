@@ -99,9 +99,11 @@
 
   function formatMoney(amount) {
     var symbol = CFG.currencySymbol || "€";
-    var parts = Number(amount || 0).toFixed(2).split(".");
-    var grouped = parts[0].replace(/\B(?=(\d{3})+(?!\d))/g, ".");
-    return grouped + "," + parts[1] + " " + symbol;
+    var rounded = Math.round(Number(amount || 0) * 100) / 100;
+    if (rounded === 0) rounded = 0; // nunca "-0,00"
+    var parts = rounded.toFixed(2).split(".");
+    var grouped = parts[0].replace(/\B(?=(\d{3})+(?!\d))/g, "\u00A0");
+    return grouped + "," + parts[1] + "\u00A0" + symbol;
   }
 
   // ---------- estado ----------

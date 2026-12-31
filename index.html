@@ -50,24 +50,23 @@
       <header class="topbar">
         <div class="logo" aria-hidden="true">€</div>
         <div class="brand"><b>O meu dinheiro</b><span id="brandSub">—</span></div>
-        <button type="button" id="openSettings" class="gear" aria-label="Definições da Sheet"><svg aria-hidden="true"><use href="#i-gear"/></svg></button>
       </header>
 
       <section class="summary" aria-label="Este mês">
         <div class="sumtop">
           <span class="kick">Ganhos do mês</span>
-          <span class="ganhos"><small id="ganhosPlus">+</small><span id="sumGanhos">0,00 €</span></span>
+          <span class="ganhos"><small id="ganhosPlus">+</small><span id="sumGanhos">0,00&nbsp;€</span></span>
         </div>
         <div class="prow" id="rowTenhos">
-          <div class="pl"><span>Tenhos<span class="lim" id="tenhosLimite"></span></span><span class="v" id="sumTenhos">0,00 €</span></div>
+          <div class="pl"><span>Tenhos<span class="lim" id="tenhosLimite"></span></span><span class="v" id="sumTenhos">0,00&nbsp;€</span></div>
           <div class="track" id="tenhosTrack"><i id="tenhosBar"></i></div>
         </div>
         <div class="prow" id="rowQueros">
-          <div class="pl"><span>Queros<span class="lim" id="querosLimite"></span></span><span class="v" id="sumQueros">0,00 €</span></div>
+          <div class="pl"><span>Queros<span class="lim" id="querosLimite"></span></span><span class="v" id="sumQueros">0,00&nbsp;€</span></div>
           <div class="track" id="querosTrack"><i id="querosBar"></i></div>
         </div>
         <div class="sumfoot" id="sobraRow" hidden>
-          <span>Sobra dos ganhos <b class="sv" id="sobraVal">0,00 €</b></span>
+          <span>Sobra dos ganhos <b class="sv" id="sobraVal">0,00&nbsp;€</b></span>
           <span class="savedpill" id="savedPill" hidden>54% poupado</span>
         </div>
       </section>
@@ -130,43 +129,54 @@
       <section class="summary poupcard" aria-label="Poupança">
         <div class="sumtop">
           <span class="kick" id="poupKick">Poupança possível</span>
-          <span class="ganhos" id="poupBig">0,00 €</span>
+          <span class="ganhos" id="poupBig">0,00&nbsp;€</span>
         </div>
         <p class="poupsub" id="poupPctLine"></p>
         <div class="track poup-t" id="poupTrack"><i id="poupBar"></i></div>
         <p class="poupmeta" id="poupMetaLine"></p>
-        <p class="poupmeta soft" id="poupGanhosLine"></p>
+        <div class="poupcols" id="poupCols">
+          <div class="pcol"><span class="plabel">Ganho</span><span class="pval" id="poupColGanhos">0,00&nbsp;€</span></div>
+          <div class="pcol"><span class="plabel">Tenhos</span><span class="pval" id="poupColTenhos">0,00&nbsp;€</span></div>
+          <div class="pcol"><span class="plabel">Queros</span><span class="pval" id="poupColQueros">0,00&nbsp;€</span></div>
+        </div>
       </section>
       <div id="resumoMonthBody">
         <section class="resumecard" id="cardTenhos">
-          <div class="rc-head"><span class="rc-title">Tenhos</span><span class="rc-val" id="rTenhosVal">0,00 €</span></div>
+          <div class="rc-head"><span class="rc-title">Tenhos</span><span class="rc-val" id="rTenhosVal">0,00&nbsp;€</span></div>
           <div class="track"><i id="rTenhosBar"></i></div>
           <p class="rc-line" id="rTenhosLine"></p>
         </section>
         <section class="resumecard" id="cardQueros">
-          <div class="rc-head"><span class="rc-title">Queros</span><span class="rc-val" id="rQuerosVal">0,00 €</span></div>
+          <div class="rc-head"><span class="rc-title">Queros</span><span class="rc-val" id="rQuerosVal">0,00&nbsp;€</span></div>
           <div class="track"><i id="rQuerosBar" class="qbar"></i></div>
           <p class="rc-line" id="rQuerosLine"></p>
         </section>
         <div class="sechead"><h2>Em que gastei</h2><span class="rc-note" id="rCatMonth"></span></div>
         <div class="ledgerwrap"><ul id="resumoCats" class="ledger"></ul></div>
+        <button type="button" id="resumoCatsToggle" class="linkbtn cats-toggle" hidden>ver todas</button>
       </div>
       <div id="resumoYearBody" hidden>
         <section class="resumecard">
-          <div class="rc-head"><span class="rc-title">Ganhos por mês</span><span class="rc-val" id="rYearGanhos">0,00 €</span></div>
+          <div class="rc-head"><span class="rc-title">Ganhos por mês</span><span class="rc-val" id="rYearGanhos">0,00&nbsp;€</span></div>
           <div class="yearchart" id="yearChart" aria-label="Ganhos de cada mês"></div>
+          <div class="ychart-legend">
+            <span><i class="sw poup"></i>poupança</span>
+            <span><i class="sw gasto"></i>gastos</span>
+            <span id="yLegendNeg" hidden><i class="sw neg"></i>poupança negativa</span>
+          </div>
           <p class="rc-line" id="rYearAvgLine"></p>
         </section>
         <section class="resumecard">
-          <div class="rc-head"><span class="rc-title">Tenhos no ano</span><span class="rc-val" id="rYearTenhosVal">0,00 €</span></div>
+          <div class="rc-head"><span class="rc-title">Tenhos no ano</span><span class="rc-val" id="rYearTenhosVal">0,00&nbsp;€</span></div>
           <p class="rc-line" id="rYearTenhosLine"></p>
         </section>
         <section class="resumecard">
-          <div class="rc-head"><span class="rc-title">Queros no ano</span><span class="rc-val" id="rYearQuerosVal">0,00 €</span></div>
+          <div class="rc-head"><span class="rc-title">Queros no ano</span><span class="rc-val" id="rYearQuerosVal">0,00&nbsp;€</span></div>
           <p class="rc-line" id="rYearQuerosLine"></p>
         </section>
         <div class="sechead"><h2>Categorias no ano</h2></div>
         <div class="ledgerwrap"><ul id="resumoCatsYear" class="ledger"></ul></div>
+        <button type="button" id="resumoCatsYearToggle" class="linkbtn cats-toggle" hidden>ver todas</button>
       </div>
       <section class="resumecard emergency" id="cardEmergency">
         <div class="kick">Fundo de emergência</div>
@@ -262,7 +272,7 @@
 
         <section id="stepDetails" hidden>
           <button type="button" id="amountSummary" class="amountsummary" aria-label="Editar valor">
-            <span class="as-val"><span id="amountVal2">0,00 €</span></span>
+            <span class="as-val"><span id="amountVal2">0,00&nbsp;€</span></span>
             <span class="as-side"><span id="selSummary">Supermercado · <b>Tenhos</b></span><span class="as-edit">toca para editar</span></span>
           </button>
 

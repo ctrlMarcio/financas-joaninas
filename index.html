@@ -31,6 +31,8 @@
     <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></symbol>
     <symbol id="i-check" viewBox="0 0 24 24"><path d="M4.5 12.5 10 18 19.5 6.5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
     <symbol id="i-delete" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M21 5H9.5L3.8 12l5.7 7H21a1 1 0 0 0 1-1V6a1 1 0 0 0-1-1z"/><path d="m12 9.5 5 5M17 9.5l-5 5"/></g></symbol>
+    <symbol id="i-bin" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M9.5 7V5.2A1.2 1.2 0 0 1 10.7 4h2.6a1.2 1.2 0 0 1 1.2 1.2V7"/><path d="M6.5 7l.9 12.2A1.8 1.8 0 0 0 9.2 21h5.6a1.8 1.8 0 0 0 1.8-1.8L17.5 7"/><path d="M10 11v6M14 11v6"/></g></symbol>
+    <symbol id="i-forward" viewBox="0 0 24 24"><path d="m9.5 5 7 7-7 7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
     <symbol id="i-calendar" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><rect x="3.5" y="5.5" width="17" height="15" rx="3"/><path d="M3.5 10.5h17M8 3.5v4M16 3.5v4"/><circle cx="8" cy="14.5" r="1" fill="currentColor" stroke="none"/><circle cx="12" cy="14.5" r="1" fill="currentColor" stroke="none"/><circle cx="16" cy="14.5" r="1" fill="currentColor" stroke="none"/></g></symbol>
     <symbol id="i-down" viewBox="0 0 24 24"><path d="M12 4v13m0 0 5-5m-5 5-5-5M5 20h14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
     <symbol id="i-up" viewBox="0 0 24 24"><path d="M12 20V7m0 0 5 5m-5-5-5 5M5 4h14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
@@ -58,8 +60,10 @@
       </header>
 
       <section class="hero" aria-label="Este mês">
-        <div class="piggywrap" id="heroPiggyWrap" aria-hidden="true"><svg class="piggy"><use href="#i-piggy"/></svg></div>
-        <span class="kick">Este mês</span>
+        <div class="hero-top">
+          <span class="kick">Este mês</span>
+          <div class="piggywrap" id="heroPiggyWrap" aria-hidden="true"><svg class="piggy"><use href="#i-piggy"/></svg></div>
+        </div>
         <div class="ganhos"><span id="sumGanhos">0,00 €</span><small id="ganhosSub">Ganhos deste mês</small></div>
         <div class="minipills">
           <div class="mp"><div class="l"><i class="dot dot-t"></i>Tenhos</div><div class="v" id="sumTenhos">0,00 €</div></div>
@@ -68,8 +72,8 @@
         <p class="limitline" id="limitLine" hidden></p>
       </section>
 
-      <div class="statusbar">
-        <p class="syncstatus" id="syncStatus"></p>
+      <div class="statusbar line" id="homeStatus">
+        <span class="syncstatus" id="syncStatus"></span>
         <button type="button" id="retrySync" class="linkbtn" hidden>Tentar outra vez</button>
       </div>
 
@@ -105,17 +109,12 @@
           <button type="button" id="modeIncome" class="sw dim" aria-pressed="false"><svg><use href="#i-up"/></svg>Ganho</button>
         </div>
 
+        <section id="stepAmount">
         <section class="amountcard">
           <div class="piggysmall" aria-hidden="true"><svg class="piggy"><use href="#i-piggy"/></svg></div>
           <span class="q" id="amountLabel">Quanto foi?</span>
           <div class="bigrow"><span class="big" id="amountVal">0,00</span><span class="eur" id="currencySymbol">€</span><span class="caret" aria-hidden="true"></span></div>
           <input id="amount" class="amount-real" type="text" inputmode="decimal" autocomplete="off" readonly aria-label="Valor em euros">
-          <div class="chips" id="chips">
-            <button type="button" class="chip stickerbtn" data-add="100">+1 €</button>
-            <button type="button" class="chip stickerbtn" data-add="500">+5 €</button>
-            <button type="button" class="chip stickerbtn" data-add="1000">+10 €</button>
-            <button type="button" class="chip stickerbtn" data-add="2000">+20 €</button>
-          </div>
           <div class="keypad" id="keypad" aria-label="Teclado de valores">
             <button type="button" data-key="1">1</button>
             <button type="button" data-key="2">2</button>
@@ -132,6 +131,15 @@
           </div>
         </section>
         <p class="field-error" id="amountError" hidden>Escreve um valor, por exemplo 12,50.</p>
+        <div class="stepfoot"><button type="button" id="continueBtn" class="save"><span>Continuar</span><svg aria-hidden="true"><use href="#i-forward"/></svg></button></div>
+        </section>
+
+        <section id="stepDetails" hidden>
+        <button type="button" id="amountSummary" class="amountsummary" aria-label="Editar valor">
+          <span class="q" id="amountLabel2">Quanto foi?</span>
+          <span class="as-val"><span id="amountVal2">0,00 €</span></span>
+          <span class="as-edit">toca para editar</span>
+        </button>
 
         <section class="catcard" id="categoryBlock">
           <div id="categoryGroups"></div>
@@ -145,6 +153,7 @@
         <p class="year-warning" id="yearWarning" hidden></p>
 
         <div class="savewrap"><button type="submit" id="saveBtn" class="save"><svg><use href="#i-check"/></svg><span id="saveLabel">Guardar gasto</span></button></div>
+        </section>
       </form>
     </section>
 
@@ -177,14 +186,14 @@
           <h3>Ligação</h3>
           <p>Cola aqui o endereço da ligação e a tua palavra-passe. Ficam guardados só neste telemóvel — nunca são publicados com a app.</p>
           <label class="slabel" for="sheetEndpoint">Endereço da ligação (acaba em /exec)</label>
-          <input id="sheetEndpoint" class="sfield-input" type="url" inputmode="url" autocomplete="off" placeholder="https://script.google.com/macros/s/…/exec">
+          <input id="sheetEndpoint" class="sfield-input" type="url" inputmode="url" autocomplete="off" placeholder="https://…/exec">
           <label class="slabel" for="sheetSecret">Palavra-passe</label>
           <input id="sheetSecret" class="sfield-input" type="password" autocomplete="off" placeholder="A que puseste na ligação">
         </div>
         <button type="button" id="sheetSave" class="save"><svg><use href="#i-check"/></svg><span>Guardar ligação</span></button>
         <button type="button" id="sheetTest" class="btn2 stickerbtn">Testar ligação</button>
         <p class="settings-status" id="sheetSettingsStatus"></p>
-        <div class="setcard danger-card">
+        <div class="setcard danger-card" id="dangerCard" hidden>
           <button type="button" id="sheetClear" class="btn-danger">Desligar esta Sheet</button>
           <p>Os registos já guardados neste telemóvel ficam aqui. Apagar um registo na app também o apaga na Sheet (só pela linha dele); com a ligação desligada, apagar é só no telemóvel.</p>
         </div>

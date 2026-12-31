@@ -2,11 +2,12 @@
 // Dados, armazenamento e sincronização vivem em core.js
 // (window.JoaninasCore); este ficheiro só desenha e liga botões.
 //
-// Valor sem teclado do iOS: o montante edita-se num teclado próprio
-// de cêntimos (dígitos → 1, 2, 5, 0 = 12,50 €), com botões rápidos
-// +1/+5/+10/+20 €. O teclado do sistema nunca abre para o valor,
-// por isso nunca cobre as categorias nem o Guardar — e o Guardar
-// fica fixo no fundo do ecrã enquanto se faz scroll.
+// Valor sem teclado do iOS, em dois passos rápidos:
+// passo 1 = montante num teclado próprio de cêntimos
+// (dígitos → 1, 2, 5, 0 = 12,50 €) e Continuar;
+// passo 2 = o layout do mockup (montante no topo, categorias,
+// descrição, data, Guardar fixo no fundo). O teclado do sistema
+// nunca abre para o valor, por isso nunca cobre nada.
 
 (function () {
   "use strict";
@@ -72,9 +73,14 @@
     amount: document.getElementById("amount"),
     amountVal: document.getElementById("amountVal"),
     amountLabel: document.getElementById("amountLabel"),
+    amountLabel2: document.getElementById("amountLabel2"),
+    amountVal2: document.getElementById("amountVal2"),
     amountError: document.getElementById("amountError"),
     currency: document.getElementById("currencySymbol"),
-    chips: document.getElementById("chips"),
+    stepAmount: document.getElementById("stepAmount"),
+    stepDetails: document.getElementById("stepDetails"),
+    continueBtn: document.getElementById("continueBtn"),
+    amountSummary: document.getElementById("amountSummary"),
     keypad: document.getElementById("keypad"),
     categoryBlock: document.getElementById("categoryBlock"),
     categoryGroups: document.getElementById("categoryGroups"),
@@ -124,6 +130,7 @@
     sheetTest: document.getElementById("sheetTest"),
     sheetClear: document.getElementById("sheetClear"),
     sheetSettingsStatus: document.getElementById("sheetSettingsStatus"),
+    dangerCard: document.getElementById("dangerCard"),
   };
 
   var state = {
@@ -208,17 +215,38 @@
     renderDynamic();
   }
 
+  function showStep(n) {
+    var details = n === 2;
+    els.stepAmount.hidden = details;
+    els.stepDetails.hidden = !details;
+    window.scrollTo(0, 0);
+  }
+
   els.openSettings.addEventListener("click", function () { showView("settings"); });
   els.settingsBack.addEventListener("click", function () { showView("home"); });
-  els.addBack.addEventListener("click", function () { showView("home"); });
+  els.addBack.addEventListener("click", function () {
+    if (!els.stepDetails.hidden) showStep(1);
+    else showView("home");
+  });
+  els.continueBtn.addEventListener("click", function () {
+    if (!CORE.parseAmount(els.amount.value)) {
+      els.amountError.hidden = false;
+      return;
+    }
+    els.amountError.hidden = true;
+    showStep(2);
+  });
+  els.amountSummary.addEventListener("click", function () { showStep(1); });
   els.historyBack.addEventListener("click", function () { showView("home"); });
   els.viewAllBtn.addEventListener("click", function () { showView("history"); });
   els.newExpenseBtn.addEventListener("click", function () {
     setMode("expense");
+    showStep(1);
     showView("add");
   });
   els.newIncomeBtn.addEventListener("click", function () {
     setMode("income");
+    showStep(1);
     showView("add");
   });
 
@@ -234,6 +262,7 @@
     els.addTitle.textContent = income ? "Novo ganho" : "Novo gasto";
     els.categoryBlock.hidden = income;
     els.amountLabel.textContent = income ? "Quanto entrou?" : "Quanto foi?";
+    els.amountLabel2.textContent = income ? "Quanto entrar?" : "Quanto foi?";
     els.descLabel.textContent = income ? "De onde veio?" : "Descrição";
     els.description.placeholder = income ? "De onde veio? (opcional)" : "Descrição (opcional)";
     els.description.setAttribute("aria-label", income ? "De onde veio?" : "Descrição");
@@ -251,6 +280,7 @@
   }
   function renderAmount() {
     els.amountVal.textContent = fmtCents(centsNow());
+    els.amountVal2.textContent = fmtCents(centsNow()) + " €";
   }
   function setCents(cents) {
     var c = Math.max(0, Math.min(MAX_CENTS, Math.round(cents)));
@@ -272,14 +302,9 @@
     else if (key === "clear") setCents(0);
     else keyDigit(key);
   });
-  els.chips.addEventListener("click", function (ev) {
-    var btn = ev.target.closest ? ev.target.closest("[data-add]") : null;
-    if (!btn) return;
-    setCents(centsNow() + (parseInt(btn.getAttribute("data-add"), 10) || 0));
-  });
   // Teclado físico (telemóvel usa o teclado próprio acima).
   document.addEventListener("keydown", function (e) {
-    if (els.viewAdd.hidden) return;
+    if (els.viewAdd.hidden || els.stepAmount.hidden) return;
     var tag = e.target && e.target.tagName;
     if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
     if (/^[0-9]$/.test(e.key)) keyDigit(e.key);
@@ -354,10 +379,11 @@
     var parts = [];
     if (ov.incomeKnown && ov.querosLimite !== null && ov.querosLimite > 0) {
       var pct = Math.round((ov.querosGasto / ov.querosLimite) * 100);
-      parts.push("Queros a <b>" + pct + "%</b> do limite · " + (pct <= 100 ? "respira!" : "sem stress"));
+      parts.push("Queros a <b>" + pct + "%</b> do limite · " +
+        (pct <= 100 ? "tudo dentro do previsto" : "um bocadinho acima — sem problema"));
     }
     if (ov.pctPoupada !== null && ov.pctPoupada !== undefined) {
-      parts.push("poupanças: <b>" + Math.round(ov.pctPoupada * 100) + "%</b>");
+      parts.push("poupança possível: <b>" + Math.round(ov.pctPoupada * 100) + "%</b>");
     }
     if (parts.length) {
       els.limitLine.innerHTML = parts.join(" · ");
@@ -370,7 +396,7 @@
 
   // ---------- render: registos ----------
 
-  function entryRow(entry) {
+  function entryRow(entry, deletable) {
     var li = document.createElement("li");
     li.className = "row";
     var income = CORE.isIncome(entry);
@@ -393,30 +419,30 @@
 
     var main = document.createElement("div");
     main.className = "meta";
-    var t1row = document.createElement("div");
-    t1row.className = "t1row";
-    var title = document.createElement("span");
+    var title = document.createElement("div");
     title.className = "t1";
     title.textContent = income ? (entry.description || "Ganho") : (entry.category || "Gasto");
-    t1row.appendChild(title);
+    main.appendChild(title);
+    var subrow = document.createElement("div");
+    subrow.className = "t2row";
     var tag = document.createElement("span");
     if (income) {
       tag.className = "tag g";
       tag.textContent = "Ganho";
-      t1row.appendChild(tag);
+      subrow.appendChild(tag);
     } else if (entry.box) {
       tag.className = "tag " + (entry.box === "QUEROS" ? "q" : "t");
       tag.textContent = entry.box;
-      t1row.appendChild(tag);
+      subrow.appendChild(tag);
     }
-    main.appendChild(t1row);
-    var sub = document.createElement("div");
+    var sub = document.createElement("span");
     sub.className = "t2";
     var subParts = [];
     if (!income && entry.description) subParts.push(entry.description);
     subParts.push(relativeDay(entry.date));
     sub.textContent = subParts.join(" · ");
-    main.appendChild(sub);
+    subrow.appendChild(sub);
+    main.appendChild(subrow);
 
     var right = document.createElement("div");
     right.className = "row-right";
@@ -433,17 +459,18 @@
       right.appendChild(pill);
     }
 
-    var del = document.createElement("button");
-    del.type = "button";
-    del.className = "delete-btn";
-    del.setAttribute("aria-label", "Apagar registo");
-    del.innerHTML = '<svg aria-hidden="true"><use href="#i-delete"/></svg>';
-    del.addEventListener("click", function () { deleteEntry(entry.id); });
-
     li.appendChild(bubble);
     li.appendChild(main);
     li.appendChild(right);
-    li.appendChild(del);
+    if (deletable) {
+      var del = document.createElement("button");
+      del.type = "button";
+      del.className = "delete-btn";
+      del.setAttribute("aria-label", "Apagar registo");
+      del.innerHTML = '<svg aria-hidden="true"><use href="#i-bin"/></svg>';
+      del.addEventListener("click", function () { deleteEntry(entry.id); });
+      li.appendChild(del);
+    }
     return li;
   }
 
@@ -455,7 +482,7 @@
     });
     els.entryList.innerHTML = "";
     all.forEach(function (entry) {
-      els.entryList.appendChild(entryRow(entry));
+      els.entryList.appendChild(entryRow(entry, true));
     });
     els.emptyState.hidden = all.length > 0;
     els.emptyHistory.hidden = all.length > 0;
@@ -464,12 +491,27 @@
       : "";
   }
 
+  function setStatusLineMode(tappable) {
+    els.homeStatus.classList.toggle("line", tappable);
+    els.homeStatus.classList.toggle("tap", tappable);
+    if (tappable) {
+      els.homeStatus.setAttribute("role", "button");
+      els.homeStatus.setAttribute("tabindex", "0");
+      els.homeStatus.setAttribute("aria-label", "Ligar a tua Sheet nos Ajustes");
+    } else {
+      els.homeStatus.removeAttribute("role");
+      els.homeStatus.removeAttribute("tabindex");
+      els.homeStatus.removeAttribute("aria-label");
+    }
+  }
+
   function renderSyncStatus() {
     if (!CORE.endpoint()) {
       els.syncStatus.textContent =
-        "Ainda não ligaste a tua Sheet — toca na roda dentada lá em cima. Os registos ficam neste telemóvel.";
+        "Ainda não ligaste a tua Sheet — toca para ligar";
       els.retrySync.hidden = true;
       els.homeStatus.classList.remove("erro");
+      setStatusLineMode(true);
       return;
     }
     var pending = CORE.pendingWork();
@@ -477,8 +519,10 @@
       els.syncStatus.textContent = "Sincronizado com a Sheet ✓";
       els.retrySync.hidden = true;
       els.homeStatus.classList.remove("erro");
+      setStatusLineMode(true);
       return;
     }
+    setStatusLineMode(false);
     var entryPending = CORE.pendingEntryCount();
     var waiting = entryPending === 0
       ? "Apagamento a confirmar na Sheet…"
@@ -491,7 +535,18 @@
     els.homeStatus.classList.toggle("erro", !!err);
   }
 
+  els.homeStatus.addEventListener("click", function () {
+    if (!CORE.endpoint()) showView("settings");
+  });
+  els.homeStatus.addEventListener("keydown", function (ev) {
+    if (!CORE.endpoint() && (ev.key === "Enter" || ev.key === " ")) {
+      ev.preventDefault();
+      showView("settings");
+    }
+  });
+
   function renderConnCard() {
+    if (els.dangerCard) els.dangerCard.hidden = !CORE.endpoint();
     if (CORE.endpoint()) {
       els.connDot.className = "live on";
       els.connLine.textContent = "Ligada!";
@@ -662,6 +717,7 @@
     renderAmount();
     els.description.value = "";
     fillToday();
+    showStep(1);
 
     showView("home");
     celebratePiggy();

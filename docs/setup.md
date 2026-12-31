@@ -80,10 +80,12 @@ ela, qualquer pessoa com o URL poderia escrever nas Gastos.
 
 Os ficheiros publicados ficam sem URL nem secret. No iPhone:
 
-1. Abre a app e expande **"Ligar à minha Google Sheet"** (no fim do ecrã).
-2. Cola o URL do passo 4 (`…/exec`) e a secret do passo 3.
-3. **Guardar ligação** → **Testar**. O teste confirma que o servidor
-   responde; a secret certa confirma-se no passo 6.
+1. Abre a app e toca na **engrenagem ⚙️** (canto superior direito) →
+   ecrã **"A tua Sheet"**.
+2. Cola o endereço do passo 4 (acaba em `/exec`) e a mesma
+   palavra-passe do passo 3.
+3. **Guardar ligação** → **Testar ligação**. O teste confirma que o
+   servidor responde; a palavra-passe certa confirma-se no passo 6.
 4. Os registos já guardados no telemóvel sobem também.
 
 Alternativa por link privado: envia-te um link com o fragmento
@@ -131,8 +133,14 @@ visitante.
 
 ## 8. Limites honestos da v1
 
-- Apagar um registo na app apaga só no telemóvel. Se já sincronizou,
-  a linha continua nas Gastos — apaga-a lá (a app avisa).
+- Apagar um registo na app apaga só no telemóvel (o "Anular" imediato
+  repõe a cópia local). Se já tinha sincronizado, a linha continua nas
+  Gastos — apaga-a lá (a app avisa). Ainda não sincronizado, apagar
+  impede o envio.
+- Gastos com um ano diferente de `Definições!B6` ficam nas Gastos mas
+  não entram em nenhum mês do Resumo. A app avisa quando a data
+  escolhida tem outro ano que não o de `config.js` (`sheetYear`,
+  que espelha o B6) — mantém os dois iguais.
 - Ganhos mensais continuam a escrever-se à mão no Resumo (linha 5).
   Se um dia quiseres registar ganhos na app, é uma decisão à parte:
   o script teria de somar ao valor do mês no Resumo.

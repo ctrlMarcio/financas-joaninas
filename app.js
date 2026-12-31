@@ -35,12 +35,16 @@
     currency: document.getElementById("currencySymbol"),
     categoryGroups: document.getElementById("categoryGroups"),
     description: document.getElementById("description"),
-    dateDay: document.getElementById("dateDay"),
-    dateMonth: document.getElementById("dateMonth"),
-    dateYear: document.getElementById("dateYear"),
-    dateError: document.getElementById("dateError"),
+    dateBtn: document.getElementById("dateBtn"),
+    dateBtnLabel: document.getElementById("dateBtnLabel"),
+    dateNative: document.getElementById("dateNative"),
+    yearWarning: document.getElementById("yearWarning"),
     syncStatus: document.getElementById("syncStatus"),
-    monthSummary: document.getElementById("monthSummary"),
+    sumTenhos: document.getElementById("sumTenhos"),
+    sumQueros: document.getElementById("sumQueros"),
+    openSettings: document.getElementById("openSettings"),
+    settingsScreen: document.getElementById("settingsScreen"),
+    settingsBack: document.getElementById("settingsBack"),
     entryList: document.getElementById("entryList"),
     emptyState: document.getElementById("emptyState"),
     toast: document.getElementById("toast"),
@@ -169,30 +173,32 @@
       title.textContent = box.title;
       group.appendChild(title);
 
-      var wrap = document.createElement("div");
-      wrap.className = "chips";
+      var grid = document.createElement("div");
+      grid.className = "chips-grid";
       cats.forEach(function (cat) {
         var btn = document.createElement("button");
         btn.type = "button";
-        btn.className = "chip" + (cat.name === state.category ? " on" : "");
+        btn.className = "cat-tile" + (cat.name === state.category ? " on" : "");
+        btn.setAttribute("aria-pressed", String(cat.name === state.category));
         var icon = document.createElement("span");
-        icon.className = "chip-icon";
+        icon.className = "tile-icon";
         icon.setAttribute("aria-hidden", "true");
         icon.textContent = cat.icon;
+        var label = document.createElement("span");
+        label.className = "tile-name";
+        label.textContent = cat.name;
         btn.appendChild(icon);
-        btn.appendChild(document.createTextNode(cat.name));
+        btn.appendChild(label);
         btn.addEventListener("click", function () {
           state.category = cat.name;
           save(LAST_KEY, { category: cat.name });
           renderChips();
         });
-        wrap.appendChild(btn);
+        grid.appendChild(btn);
       });
-      group.appendChild(wrap);
+      group.appendChild(grid);
       els.categoryGroups.appendChild(group);
     });
-    var selected = els.categoryGroups.querySelector(".chip.on");
-    if (selected) selected.scrollIntoView({ inline: "center", block: "nearest" });
   }
 
   function renderMonthSummary() {
@@ -203,8 +209,8 @@
       if (e.date.indexOf(prefixISO) !== 0 || !e.box) return;
       totals[e.box] = (totals[e.box] || 0) + e.amount;
     });
-    els.monthSummary.textContent =
-      "Este mês · Tenhos " + formatMoney(totals.TENHOS) + " · Queros " + formatMoney(totals.QUEROS);
+    els.sumTenhos.textContent = formatMoney(totals.TENHOS);
+    els.sumQueros.textContent = formatMoney(totals.QUEROS);
   }
 
   function renderEntries() {
@@ -264,7 +270,7 @@
   function renderSyncStatus() {
     renderConnectionStatus();
     if (!endpoint()) {
-      els.syncStatus.textContent = "Modo local — liga a tua Sheet abaixo para guardar lá também.";
+      els.syncStatus.textContent = "Ainda não ligaste a tua Sheet (⚙️ lá em cima) — os gastos ficam neste telemóvel.";
       return;
     }
     var pending = state.entries.filter(function (e) { return needsSync(e); }).length;
@@ -381,35 +387,48 @@
     }, Promise.resolve());
   }
 
-  // ---------- data (DD/MM/AAAA) ----------
+  // ---------- data (compacta: "Hoje" abre o seletor nativo) ----------
+
+  function todayISO() {
+    var t = todayParts();
+    return toISO(t.y, t.m, t.d);
+  }
 
   function fillToday() {
-    var t = todayParts();
-    els.dateDay.value = String(t.d).padStart(2, "0");
-    els.dateMonth.value = String(t.m).padStart(2, "0");
-    els.dateYear.value = String(t.y);
+    els.dateNative.value = todayISO();
+    updateDateBtn();
+  }
+
+  function updateDateBtn() {
+    var v = els.dateNative.value;
+    if (!v) {
+      els.dateBtnLabel.textContent = "Escolher data";
+      els.yearWarning.hidden = true;
+      return;
+    }
+    els.dateBtnLabel.textContent = (v === todayISO() ? "Hoje · " : "") + fmtDate(v);
+    var year = parseInt(v.slice(0, 4), 10);
+    if (CFG.sheetYear && year !== CFG.sheetYear) {
+      els.yearWarning.textContent =
+        "Atenção: a tua Sheet está no ano " + CFG.sheetYear +
+        " (Definições). Um gasto de " + year +
+        " não entra nos meses do Resumo até mudares esse ano.";
+      els.yearWarning.hidden = false;
+    } else {
+      els.yearWarning.hidden = true;
+    }
   }
 
   function composeDate() {
-    var d = parseInt(els.dateDay.value, 10);
-    var m = parseInt(els.dateMonth.value, 10);
-    var y = parseInt(els.dateYear.value, 10);
-    if (!d || !m || !y || y < 2000 || y > 2100) return null;
-    var dt = new Date(y, m - 1, d);
-    if (dt.getFullYear() !== y || dt.getMonth() !== m - 1 || dt.getDate() !== d) return null;
-    return toISO(y, m, d);
+    var v = els.dateNative.value;
+    return /^\d{4}-\d{2}-\d{2}$/.test(v || "") ? v : null;
   }
 
-  function wireDateAdvance(input, next) {
-    input.addEventListener("input", function () {
-      input.value = input.value.replace(/\D/g, "");
-      var max = input === els.dateYear ? 4 : 2;
-      if (input.value.length >= max && next) next.focus();
-    });
-  }
-  wireDateAdvance(els.dateDay, els.dateMonth);
-  wireDateAdvance(els.dateMonth, els.dateYear);
-  wireDateAdvance(els.dateYear, null);
+  els.dateBtn.addEventListener("click", function () {
+    try { els.dateNative.showPicker(); }
+    catch (e) { els.dateNative.focus(); els.dateNative.click(); }
+  });
+  els.dateNative.addEventListener("change", updateDateBtn);
 
   // ---------- submeter ----------
 
@@ -425,11 +444,10 @@
 
     var date = composeDate();
     if (!date) {
-      els.dateError.hidden = false;
-      els.dateDay.focus();
+      showToast("Escolhe uma data válida.");
+      els.dateBtn.focus();
       return;
     }
-    els.dateError.hidden = true;
 
     var entry = {
       id: newId(),
@@ -482,8 +500,8 @@
   function renderConnectionStatus(extra) {
     if (extra) { els.sheetSettingsStatus.textContent = extra; return; }
     els.sheetSettingsStatus.textContent = endpoint()
-      ? "Ligado ✓ — os registos novos (e os pendentes) vão para a tua Sheet."
-      : "Ainda não ligado. Sem ligação, tudo fica só neste telemóvel.";
+      ? "Ligado ✓ — os gastos novos vão para a tua Sheet."
+      : "Ainda não ligaste a tua Sheet. Os gastos ficam só neste telemóvel.";
   }
 
   function fillConnectionInputs() {
@@ -509,12 +527,12 @@
       return;
     }
     if (ep.indexOf("https://") !== 0 && ep.indexOf("http://") !== 0) {
-      renderConnectionStatus("O URL deve começar por https://");
+      renderConnectionStatus("O endereço deve começar por https://");
       return;
     }
     save(CONN_KEY, { endpoint: ep, secret: els.sheetSecret.value });
     renderAll();
-    renderConnectionStatus("Ligado ✓ — guarda um registo de teste e confirma a linha na Sheet.");
+    renderConnectionStatus("Ligado ✓ — guarda um gasto de teste e confirma na tua Sheet.");
     syncPending();
     showToast("Sheet ligada ✓");
   });
@@ -522,19 +540,30 @@
   els.sheetClear.addEventListener("click", function () {
     clearConnection();
     renderAll();
-    renderConnectionStatus("Ainda não ligado. Sem ligação, tudo fica só neste telemóvel.");
+    renderConnectionStatus("Desligado. Os gastos ficam só neste telemóvel.");
     showToast("Ligação desligada.");
   });
 
   els.sheetTest.addEventListener("click", function () {
     var ep = els.sheetEndpoint.value.trim() || endpoint();
-    if (!ep) { renderConnectionStatus("Liga primeiro (guarda o URL e a secret)."); return; }
+    if (!ep) { renderConnectionStatus("Guarda primeiro o endereço e a palavra-passe."); return; }
     renderConnectionStatus("A testar…");
     fetch(ep, { mode: "no-cors" }).then(function () {
-      renderConnectionStatus("O servidor respondeu ✓. Guarda um registo de teste e confirma a linha na Sheet.");
+      renderConnectionStatus("Respondeu ✓. Guarda um gasto de teste e confirma na tua Sheet.");
     }).catch(function () {
-      renderConnectionStatus("Não respondeu — confere o URL (tem de acabar em /exec).");
+      renderConnectionStatus("Não respondeu — confere o endereço (tem de acabar em /exec).");
     });
+  });
+
+  // Ecrã de definições (a ligação vive aqui, fora do ecrã principal).
+
+  els.openSettings.addEventListener("click", function () {
+    els.settingsScreen.hidden = false;
+    els.settingsBack.focus();
+  });
+  els.settingsBack.addEventListener("click", function () {
+    els.settingsScreen.hidden = true;
+    els.openSettings.focus();
   });
 
   // Link de ligação: appURL#sheet=<URL encoded>&secret=<secret encoded>

@@ -15,8 +15,20 @@
 <body>
   <main class="app">
     <header class="top">
-      <h1>O meu dinheiro</h1>
-      <p class="month-summary" id="monthSummary">—</p>
+      <div class="top-row">
+        <h1>O meu dinheiro</h1>
+        <button type="button" id="openSettings" class="gear-btn" aria-label="Definições">⚙️</button>
+      </div>
+      <div class="month-stats" aria-label="Gastos deste mês">
+        <div class="stat tenhos">
+          <span class="stat-label">Tenhos</span>
+          <span class="stat-value" id="sumTenhos">0,00 €</span>
+        </div>
+        <div class="stat queros">
+          <span class="stat-label">Queros</span>
+          <span class="stat-value" id="sumQueros">0,00 €</span>
+        </div>
+      </div>
     </header>
 
     <section id="installHint" class="install-hint" hidden>
@@ -47,48 +59,19 @@
         <input id="description" type="text" autocomplete="off" placeholder="Ex.: compras da semana">
       </label>
 
-      <div class="field">
+      <div class="field date-field-wrap">
         <span>Data</span>
-        <div class="date-field" role="group" aria-label="Data em dia, mês e ano">
-          <input id="dateDay" type="text" inputmode="numeric" autocomplete="off"
-                 maxlength="2" placeholder="DD" aria-label="Dia">
-          <span class="date-sep" aria-hidden="true">/</span>
-          <input id="dateMonth" type="text" inputmode="numeric" autocomplete="off"
-                 maxlength="2" placeholder="MM" aria-label="Mês">
-          <span class="date-sep" aria-hidden="true">/</span>
-          <input id="dateYear" type="text" inputmode="numeric" autocomplete="off"
-                 maxlength="4" placeholder="AAAA" aria-label="Ano">
-        </div>
+        <button type="button" id="dateBtn" class="date-btn">
+          <span aria-hidden="true">📅</span>
+          <span id="dateBtnLabel">Hoje</span>
+        </button>
+        <input id="dateNative" type="date" class="date-native" aria-label="Escolher data">
+        <p class="year-warning" id="yearWarning" hidden></p>
       </div>
-      <p class="field-error" id="dateError" hidden>Data inválida — confere dia, mês e ano.</p>
 
-      <div class="save-actions">
-        <p class="sync-status" id="syncStatus"></p>
-        <button type="submit" class="save-btn" id="saveBtn">Guardar gasto</button>
-      </div>
+      <button type="submit" class="save-btn" id="saveBtn">Guardar gasto</button>
+      <p class="sync-status" id="syncStatus"></p>
     </form>
-
-    <details class="sheet-settings" id="sheetSettings">
-      <summary>Ligar à minha Google Sheet</summary>
-      <p class="settings-help">Só neste telemóvel: cola o URL do Apps Script e a tua secret.
-      Ficam guardados aqui — nunca são publicados com a app.</p>
-      <label class="field">
-        <span>URL da Sheet (acaba em /exec)</span>
-        <input id="sheetEndpoint" type="url" inputmode="url" autocomplete="off"
-               placeholder="https://script.google.com/macros/s/…/exec">
-      </label>
-      <label class="field">
-        <span>Secret</span>
-        <input id="sheetSecret" type="password" autocomplete="off"
-               placeholder="A mesma que está no Apps Script">
-      </label>
-      <div class="settings-actions">
-        <button type="button" id="sheetSave" class="settings-btn primary">Guardar ligação</button>
-        <button type="button" id="sheetTest" class="settings-btn">Testar</button>
-        <button type="button" id="sheetClear" class="settings-btn danger">Desligar</button>
-      </div>
-      <p class="settings-status" id="sheetSettingsStatus"></p>
-    </details>
 
     <section class="recent">
       <h2>Recentes</h2>
@@ -107,6 +90,39 @@
       </div>
     </section>
   </main>
+
+  <div class="settings-screen" id="settingsScreen" hidden>
+    <div class="settings-inner">
+      <div class="settings-head">
+        <button type="button" id="settingsBack" class="back-btn" aria-label="Voltar">←</button>
+        <h2>A tua Sheet</h2>
+      </div>
+
+      <p class="settings-help">Cola aqui o endereço da ligação e a tua palavra-passe.
+      Ficam guardados só neste telemóvel — nunca são publicados com a app.</p>
+
+      <label class="field">
+        <span>Endereço da ligação (acaba em /exec)</span>
+        <input id="sheetEndpoint" type="url" inputmode="url" autocomplete="off"
+               placeholder="https://script.google.com/macros/s/…/exec">
+      </label>
+      <label class="field">
+        <span>Palavra-passe</span>
+        <input id="sheetSecret" type="password" autocomplete="off"
+               placeholder="A que puseste na ligação">
+      </label>
+
+      <button type="button" id="sheetSave" class="settings-btn primary full">Guardar ligação</button>
+      <button type="button" id="sheetTest" class="settings-btn full">Testar ligação</button>
+      <p class="settings-status" id="sheetSettingsStatus"></p>
+
+      <div class="danger-zone">
+        <button type="button" id="sheetClear" class="settings-btn danger full">Desligar esta Sheet</button>
+        <p class="danger-note">Os gastos já guardados neste telemóvel ficam aqui.
+        As linhas que já foram para a Sheet continuam lá.</p>
+      </div>
+    </div>
+  </div>
 
   <div id="toast" class="toast" hidden>
     <span id="toastText"></span>

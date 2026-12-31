@@ -1,36 +1,46 @@
 /**
  * Finanças Joaninas — ponte entre a app e a tua Google Sheet ("O meu dinheiro").
  *
- * Liga-se à folha **Gastos**: Data | Descrição | Categoria | Valor (€) |
- * Caixa (automático). É só acrescentar linhas — nunca mexe no Resumo
- * nem nas Definições. Guia completo: docs/setup.md
+ * Folhas usadas:
+ *  - **Gastos** (já existe): Data | Descrição | Categoria | Valor (€) |
+ *    Caixa (automático). A app preenche A:D; a fórmula da coluna E,
+ *    quando falta numa linha, é escrita com o mesmo texto das outras.
+ *  - **Ganhos** (criada por este script, só se não existir): Data |
+ *    Descrição | Valor (€). Os ganhos da app entram aqui; a função
+ *    ligarResumoAosGanhos() liga-os ao Resumo (células B5:M5) —
+ *    ver docs/setup.md. Se a folha Ganhos já existir, nunca é alterada.
+ *  - **Definições**: categorias A9:A20 para validar, ano B6 para a app.
  *
- * O que este script faz de diferente de um append simples:
- *  - Encontra a primeira linha vazia (A:D) entre 2 e 1000. NÃO usa
- *    appendRow(): a coluna E já tem fórmulas até à linha 1000, por isso
- *    appendRow saltaria para a 1001, fora dos intervalos do Resumo.
- *  - Garante a fórmula da coluna E nessa linha (só se estiver vazia),
- *    com o mesmo texto que já lá está nas outras linhas.
- *  - Valida a Categoria contra Definições!A9:A20 (a lista da própria
- *    Sheet): categorias fora da lista levariam Caixa "?" e sairiam
- *    dos totais do Resumo.
- *  - Dedupe por id na coluna F ("_app_id", cabeçalho criado por este
- *    script na primeira utilização — única célula nova no teu esquema;
- *    todas as fórmulas usam A:E e não são afetadas).
+ * Regras em todas as folhas de registo:
+ *  - Escreve sempre nas linhas 2–1000 (os intervalos do Resumo).
+ *    NUNCA usa appendRow(): saltaria para fora desses intervalos.
+ *  - Dedupe pelo id da app guardado na coluna _app_id (F nos Gastos,
+ *    D nos Ganhos) — reenvios após falha de rede não duplicam linhas,
+ *    e apagar só toca na linha com esse _app_id (as escritas à mão,
+ *    sem _app_id, nunca são tocadas).
+ *
+ * Respostas: JSON legível com {ok, id, ...} ou {ok:false, error:"<código>"}.
+ * A app só marca um registo como sincronizado com ok explícito para o
+ * seu id. Publica o web app para "Anyone" e envia sempre como
+ * text/plain (pedido simples, sem preflight) — é isso que torna a
+ * resposta legível no browser.
  *
  * A "secret" vive nas Script properties (Project settings >
- * Script properties > SECRET) e é a mesma que está guardada só no
- * telemóvel (secção "Ligar à minha Google Sheet" da app).
+ * Script properties > SECRET) e é a mesma guardada só no telemóvel.
  */
 
 var GASTOS_SHEET = "Gastos";
+var GANHOS_SHEET = "Ganhos";
+var RESUMO_SHEET = "Resumo";
 var DEFINICOES_SHEET = "Definições";
 var FIRST_ROW = 2;
-var LAST_ROW = 1000; // igual aos intervalos do Resumo (D2:D1000, etc.)
-var ID_COL = 6; // coluna F
+var LAST_ROW = 1000; // igual aos intervalos do Resumo (2:1000)
+var GASTOS_ID_COL = 6; // coluna F
+var GANHOS_ID_COL = 4; // coluna D
 var ID_HEADER = "_app_id";
 var DATE_FMT = "dd/mm/yyyy";
 var VALUE_FMT = '#,##0.00" €";\\-#,##0.00" €";\\-';
+var HEADER_FILL = "#1F4E46";
 
 function json(obj) {
   return ContentService
@@ -38,17 +48,50 @@ function json(obj) {
     .setMimeType(ContentService.MimeType.JSON);
 }
 
+function fail(code, id) {
+  var out = { ok: false, error: code };
+  if (id) out.id = String(id);
+  return json(out);
+}
+
 function getSecret() {
   return PropertiesService.getScriptProperties().getProperty("SECRET") || "";
 }
 
-/** Teste rápido: abre o URL do web app no browser. */
-function doGet() {
-  return json({ ok: true, service: "financas-joaninas" });
+function getSpreadsheet() {
+  return SpreadsheetApp.getActiveSpreadsheet();
 }
 
-function allowedCategories() {
-  var defs = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(DEFINICOES_SHEET);
+/** Ano da Definições (B6) ou null se não for um número utilizável. */
+function readSheetYear(ss) {
+  var defs = ss.getSheetByName(DEFINICOES_SHEET);
+  if (!defs) return null;
+  var year = Number(defs.getRange("B6").getValue());
+  return isFinite(year) && year > 0 ? Math.floor(year) : null;
+}
+
+/**
+ * Teste de ligação (só leitura — nunca escreve nada na Sheet):
+ * GET ?action=ping&secret=... confirma endereço + palavra-passe e
+ * devolve o ano. Sem secret no pedido, responde só serviço/ano
+ * (para abrires o /exec no browser e veres que está vivo).
+ */
+function doGet(e) {
+  var ss = getSpreadsheet();
+  var params = (e && e.parameter) || {};
+  var secret = getSecret();
+  if (secret && "secret" in params && String(params.secret || "") !== secret) {
+    return fail("bad_secret");
+  }
+  return json({
+    ok: true,
+    service: "financas-joaninas",
+    year: readSheetYear(ss),
+  });
+}
+
+function allowedCategories(ss) {
+  var defs = ss.getSheetByName(DEFINICOES_SHEET);
   var out = {};
   if (!defs) return out;
   var values = defs.getRange("A9:A20").getValues();
@@ -60,86 +103,272 @@ function allowedCategories() {
 }
 
 /**
- * Recebe um registo da app e acrescenta uma linha a Gastos.
- * Campos: secret, id, date (YYYY-MM-DD), amount (número > 0),
- *         description, category (tem de existir em Definições).
+ * Garante a folha Ganhos. Se já existir, devolve-a sem lhe tocar.
+ * Se não existir, cria-a com o mesmo aspeto da Gastos:
+ * cabeçalhos Data | Descrição | Valor (€) | _app_id, larguras,
+ * primeira linha congelada.
+ */
+function ensureGanhosSheet(ss) {
+  var existing = ss.getSheetByName(GANHOS_SHEET);
+  if (existing) return { sheet: existing, created: false };
+
+  var gastos = ss.getSheetByName(GASTOS_SHEET);
+  var sheet = gastos
+    ? ss.insertSheet(GANHOS_SHEET, gastos.getIndex())
+    : ss.insertSheet(GANHOS_SHEET);
+
+  sheet.getRange(1, 1, 1, 4).setValues([["Data", "Descrição", "Valor (€)", ID_HEADER]]);
+  sheet.getRange(1, 1, 1, 4)
+    .setFontFamily("Arial")
+    .setFontSize(11)
+    .setFontWeight("bold")
+    .setFontColor("#FFFFFF")
+    .setBackground(HEADER_FILL);
+  sheet.setColumnWidth(1, 14);
+  sheet.setColumnWidth(2, 34);
+  sheet.setColumnWidth(3, 14);
+  sheet.setColumnWidth(4, 18);
+  sheet.setFrozenRows(1);
+  return { sheet: sheet, created: true };
+}
+
+/**
+ * SETUP (uma vez, à mão no editor): liga a folha Ganhos ao Resumo.
+ *
+ * Para cada mês em Resumo!B5:M5:
+ *  - célula vazia            -> escreve a fórmula SUMIFS dos Ganhos
+ *    (com o ano de Definições!B6, como as outras fórmulas do Resumo);
+ *  - já com SUMIFS de Ganhos -> não toca;
+ *  - qualquer outro valor    -> NÃO toca e fica listado no resumo,
+ *    para decidires na Sheet o que fazer com ele.
+ * Correr duas vezes é seguro: à segunda, as já ligadas ficam iguais.
+ * Se a folha Ganhos já existia, esta função não a altera.
+ */
+function ligarResumoAosGanhos() {
+  var ss = getSpreadsheet();
+  var ensured = ensureGanhosSheet(ss);
+  var resumo = ss.getSheetByName(RESUMO_SHEET);
+  if (!resumo) {
+    var msg0 = "Folha " + RESUMO_SHEET + " não encontrada — nada foi ligado.";
+    Logger.log(msg0);
+    return msg0;
+  }
+
+  var filled = [];
+  var already = [];
+  var typed = [];
+
+  for (var month = 1; month <= 12; month++) {
+    var cell = resumo.getRange(5, month + 1); // B5..M5
+    var formula = cell.getFormula();
+    var a1 = cell.getA1Notation();
+    if (formula) {
+      if (formula.indexOf("=SUMIFS(Ganhos!") === 0) {
+        already.push(a1);
+      } else {
+        typed.push(a1 + " contém outra fórmula: " + formula);
+      }
+      continue;
+    }
+    var value = cell.getValue();
+    if (value === "" || value === null) {
+      cell.setFormula(
+        '=SUMIFS(Ganhos!$C$2:$C$1000,Ganhos!$A$2:$A$1000,">="&DATE(Definições!$B$6,' +
+          month + ',1),Ganhos!$A$2:$A$1000,"<"&DATE(Definições!$B$6,' + (month + 1) + ",1))"
+      );
+      filled.push(a1);
+    } else {
+      typed.push(a1 + " = " + value);
+    }
+  }
+
+  var lines = [
+    "Ganhos: " + (ensured.created ? "folha criada agora" : "folha já existia (não alterada)"),
+    "Resumo B5:M5 ligadas aos Ganhos: " + (filled.length ? filled.join(", ") : "(nenhuma)"),
+    "Já ligadas (sem alteração): " + (already.length ? already.join(", ") : "(nenhuma)"),
+  ];
+  if (typed.length) {
+    lines.push("ATENÇÃO — células com valores escritos à mão, NÃO alteradas:");
+    typed.forEach(function (t) { lines.push("  " + t); });
+    lines.push("Se alguma devia ser a soma dos Ganhos desse mês, apaga o valor nessa célula e corre ligarResumoAosGanhos() outra vez.");
+  } else {
+    lines.push("Nenhuma célula com valores à mão em B5:M5.");
+  }
+  var summary = lines.join("\n");
+  Logger.log(summary);
+  return summary;
+}
+
+function parseDateParts(text) {
+  var parts = String(text || "").split("-");
+  if (parts.length !== 3) return null;
+  var y = Number(parts[0]), m = Number(parts[1]), d = Number(parts[2]);
+  if (!isFinite(y) || !isFinite(m) || !isFinite(d)) return null;
+  if (m < 1 || m > 12 || d < 1 || d > 31) return null;
+  return new Date(y, m - 1, d);
+}
+
+function findRowById(sheet, idCol, id) {
+  var span = LAST_ROW - FIRST_ROW + 1;
+  var ids = sheet.getRange(FIRST_ROW, idCol, span, 1).getValues();
+  for (var i = 0; i < ids.length; i++) {
+    var v = ids[i][0];
+    if (v !== "" && v !== null && String(v) === String(id)) return FIRST_ROW + i;
+  }
+  return -1;
+}
+
+function firstEmptyRow(sheet, inputCols) {
+  var span = LAST_ROW - FIRST_ROW + 1;
+  var data = sheet.getRange(FIRST_ROW, 1, span, inputCols).getValues();
+  for (var r = 0; r < data.length; r++) {
+    var empty = true;
+    for (var c = 0; c < inputCols; c++) {
+      if (data[r][c] !== "" && data[r][c] !== null) { empty = false; break; }
+    }
+    if (empty) return FIRST_ROW + r;
+  }
+  return -1;
+}
+
+function ensureIdHeader(sheet, idCol) {
+  var headerCell = sheet.getRange(1, idCol);
+  if (!headerCell.getValue()) headerCell.setValue(ID_HEADER);
+}
+
+/**
+ * Apagar: procura o _app_id nas duas folhas e LIMPA só as células de
+ * entrada dessa linha (Gastos A:D + F; Ganhos A:C + D). Não apaga a
+ * linha nem toca em fórmulas (a Caixa da coluna E fica intacta) —
+ * os intervalos e fórmulas do Resumo continuam válidos. Linhas sem
+ * _app_id (escritas à mão) nunca são encontradas nem tocadas.
+ * Não encontrar o id é sucesso idempotente ({deleted:false}).
+ */
+function handleDelete(ss, body) {
+  var id = String(body.id || "");
+  if (!id) return fail("bad_request", body.id);
+
+  var gastos = ss.getSheetByName(GASTOS_SHEET);
+  if (gastos) {
+    var rowG = findRowById(gastos, GASTOS_ID_COL, id);
+    if (rowG !== -1) {
+      gastos.getRange(rowG, 1, 1, 4).clearContent();
+      gastos.getRange(rowG, GASTOS_ID_COL).clearContent();
+      return json({ ok: true, id: id, deleted: true, sheet: GASTOS_SHEET, row: rowG });
+    }
+  }
+
+  var ganhos = ss.getSheetByName(GANHOS_SHEET);
+  if (ganhos) {
+    var rowH = findRowById(ganhos, GANHOS_ID_COL, id);
+    if (rowH !== -1) {
+      ganhos.getRange(rowH, 1, 1, 3).clearContent();
+      ganhos.getRange(rowH, GANHOS_ID_COL).clearContent();
+      return json({ ok: true, id: id, deleted: true, sheet: GANHOS_SHEET, row: rowH });
+    }
+  }
+
+  return json({ ok: true, id: id, deleted: false });
+}
+
+/**
+ * Recebe {secret, id, type:"expense"|"income", date:"YYYY-MM-DD",
+ * amount, description, category (só gastos)} ou um apagar
+ * {secret, action:"delete", id}. Responde sempre JSON com ok/id.
  */
 function doPost(e) {
   var secret = getSecret();
-  if (!secret) return json({ ok: false, error: "SECRET não configurado no Apps Script" });
+  if (!secret) return fail("secret_not_configured");
 
   var body;
   try {
     body = JSON.parse(e.postData.contents);
   } catch (err) {
-    return json({ ok: false, error: "corpo JSON inválido" });
+    return fail("bad_request");
   }
 
   if (String(body.secret || "") !== secret) {
-    return json({ ok: false, error: "secret errado" });
+    return fail("bad_secret", body.id);
   }
 
+  var ss = getSpreadsheet();
+
+  if (body.action === "delete") {
+    return handleDelete(ss, body);
+  }
+
+  var isIncome = body.type === "income";
   var amount = Number(body.amount);
+  var dateObj = parseDateParts(body.date);
   var category = String(body.category || "").trim();
-  var parts = String(body.date || "").split("-");
-  if (!body.id || parts.length !== 3 || !isFinite(amount) || amount <= 0 || !category) {
-    return json({ ok: false, error: "campos em falta ou inválidos" });
+  if (!body.id || !dateObj || !isFinite(amount) || amount <= 0 || (!isIncome && !category)) {
+    return fail("bad_request", body.id);
   }
 
-  var allowed = allowedCategories();
-  if (!allowed[category]) {
-    return json({ ok: false, error: "categoria fora de Definições: " + category });
+  var sheet;
+  var idCol;
+  var inputCols;
+  if (isIncome) {
+    sheet = ensureGanhosSheet(ss).sheet;
+    idCol = GANHOS_ID_COL;
+    inputCols = 3;
+  } else {
+    if (!allowedCategories(ss)[category]) {
+      return fail("invalid_category", body.id);
+    }
+    sheet = ss.getSheetByName(GASTOS_SHEET);
+    if (!sheet) return fail("sheet_not_found", body.id);
+    idCol = GASTOS_ID_COL;
+    inputCols = 4;
   }
-
-  var sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(GASTOS_SHEET);
-  if (!sheet) return json({ ok: false, error: "folha Gastos não encontrada" });
-
-  var span = LAST_ROW - FIRST_ROW + 1;
 
   // Idempotência: retries da app não duplicam linhas.
-  if (body.id) {
-    var ids = sheet.getRange(FIRST_ROW, ID_COL, span, 1).getValues();
-    for (var i = 0; i < ids.length; i++) {
-      if (String(ids[i][0] || "") === String(body.id)) {
-        return json({ ok: true, duplicate: true, row: FIRST_ROW + i });
-      }
+  var existingRow = findRowById(sheet, idCol, body.id);
+  if (existingRow !== -1) {
+    return json({ ok: true, id: String(body.id), duplicate: true, row: existingRow });
+  }
+
+  var target = firstEmptyRow(sheet, inputCols);
+  if (target === -1) {
+    return fail("tab_full", body.id);
+  }
+
+  if (isIncome) {
+    sheet.getRange(target, 1, 1, 3).setValues([[
+      dateObj,
+      String(body.description || ""),
+      amount,
+    ]]);
+  } else {
+    sheet.getRange(target, 1, 1, 4).setValues([[
+      dateObj,
+      String(body.description || body.note || ""),
+      category,
+      amount,
+    ]]);
+  }
+  sheet.getRange(target, 1).setNumberFormat(DATE_FMT);
+  sheet.getRange(target, inputCols).setNumberFormat(VALUE_FMT);
+  sheet.getRange(target, 1, 1, idCol).setFontFamily("Arial").setFontSize(11);
+
+  if (!isIncome) {
+    // Caixa (automático): só escreve a fórmula se a célula estiver vazia,
+    // com o mesmo texto usado nas restantes linhas.
+    var eCell = sheet.getRange(target, 5);
+    if (!eCell.getFormula() && !eCell.getValue()) {
+      eCell.setFormula(
+        '=IF(C' + target + '="","",IFERROR(INDEX(Definições!$B$9:$B$20,MATCH(C' + target + ',Definições!$A$9:$A$20,0)),"?"))'
+      );
     }
   }
 
-  // Primeira linha com A:D vazios (a coluna E tem fórmulas pré-preenchidas).
-  var data = sheet.getRange(FIRST_ROW, 1, span, 4).getValues();
-  var target = -1;
-  for (var r = 0; r < data.length; r++) {
-    if (!data[r][0] && !data[r][1] && !data[r][2] && !data[r][3]) { target = FIRST_ROW + r; break; }
-  }
-  if (target === -1) {
-    return json({ ok: false, error: "Gastos cheia até à linha " + LAST_ROW + " (limite dos intervalos do Resumo)" });
-  }
+  ensureIdHeader(sheet, idCol);
+  sheet.getRange(target, idCol).setValue(String(body.id));
 
-  var dateObj = new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]));
-  var row = sheet.getRange(target, 1, 1, 4);
-  row.setValues([[
-    dateObj,
-    String(body.description || body.note || ""),
-    category,
-    amount,
-  ]]);
-  sheet.getRange(target, 1).setNumberFormat(DATE_FMT);
-  sheet.getRange(target, 4).setNumberFormat(VALUE_FMT);
-  sheet.getRange(target, 1, 1, 6).setFontFamily("Arial").setFontSize(11);
-
-  // Caixa (automático): só escreve a fórmula se a célula estiver vazia,
-  // com o mesmo texto usado nas restantes linhas.
-  var eCell = sheet.getRange(target, 5);
-  if (!eCell.getValue()) {
-    eCell.setFormula(
-      '=IF(C' + target + '="","",IFERROR(INDEX(Definições!$B$9:$B$20,MATCH(C' + target + ',Definições!$A$9:$A$20,0)),"?"))'
-    );
-  }
-
-  var headerCell = sheet.getRange(1, ID_COL);
-  if (!headerCell.getValue()) headerCell.setValue(ID_HEADER);
-  sheet.getRange(target, ID_COL).setValue(String(body.id));
-
-  return json({ ok: true, row: target });
+  return json({
+    ok: true,
+    id: String(body.id),
+    row: target,
+    sheet: isIncome ? GANHOS_SHEET : GASTOS_SHEET,
+  });
 }

@@ -1,11 +1,12 @@
 // Cache do ecrã para abrir offline. Os registos vivem no localStorage,
 // por isso a app funciona sem rede mesmo antes de este cache existir.
 // Ao alterar ficheiros, sobe a versão (v1 -> v2) para forçar atualização.
-var CACHE = "joaninas-v4";
+var CACHE = "joaninas-v5";
 var SHELL = [
   "./",
   "index.html",
   "styles.css",
+  "core.js",
   "app.js",
   "config.js",
   "manifest.webmanifest",

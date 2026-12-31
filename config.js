@@ -17,9 +17,9 @@ window.JOANINAS_CONFIG = {
   // --- Moeda ---------------------------------------------------
   currencySymbol: "€",
 
-  // Ano da tua Sheet (Definições, célula B6). Se um gasto tiver outro
-  // ano, a app avisa — esse ano não entra nos meses do Resumo.
-  sheetYear: 2026,
+  // O ano da Sheet NÃO vive aqui: a app lê-o da ligação
+  // (Definições!B6) e guarda-o em cache no telemóvel. Se ela mudar
+  // o ano na Sheet, o aviso da app acompanha sem editar código.
 
   // --- Categorias (da tua folha Definições) --------------------
   // "box" é a Caixa: TENHOS (50%) ou QUEROS (15%) dos ganhos.

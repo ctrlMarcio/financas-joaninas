@@ -28,6 +28,10 @@
           <span class="stat-label">Queros</span>
           <span class="stat-value" id="sumQueros">0,00 €</span>
         </div>
+        <div class="stat ganhos">
+          <span class="stat-label">Ganhos</span>
+          <span class="stat-value" id="sumGanhos">0,00 €</span>
+        </div>
       </div>
     </header>
 
@@ -39,8 +43,13 @@
     </section>
 
     <form id="quickAdd" novalidate>
+      <div class="mode-switch" role="group" aria-label="Tipo de registo">
+        <button type="button" id="modeExpense" class="mode-btn on" aria-pressed="true">Gasto</button>
+        <button type="button" id="modeIncome" class="mode-btn" aria-pressed="false">Ganho</button>
+      </div>
+
       <label class="amount-wrap">
-        <span class="amount-label">Quanto foi?</span>
+        <span class="amount-label" id="amountLabel">Quanto foi?</span>
         <span class="amount-field">
           <span class="currency" id="currencySymbol">€</span>
           <input id="amount" type="text" inputmode="decimal" autocomplete="off"
@@ -49,13 +58,13 @@
       </label>
       <p class="field-error" id="amountError" hidden>Escreve um valor válido, por exemplo 12,50.</p>
 
-      <div class="chips-block">
+      <div class="chips-block" id="categoryBlock">
         <span class="field-label">Categoria</span>
         <div id="categoryGroups"></div>
       </div>
 
       <label class="field">
-        <span>Descrição</span>
+        <span id="descLabel">Descrição</span>
         <input id="description" type="text" autocomplete="off" placeholder="Ex.: compras da semana">
       </label>
 
@@ -71,6 +80,7 @@
 
       <button type="submit" class="save-btn" id="saveBtn">Guardar gasto</button>
       <p class="sync-status" id="syncStatus"></p>
+      <button type="button" id="retrySync" class="link-btn sync-retry" hidden>Tentar outra vez</button>
     </form>
 
     <section class="recent">
@@ -130,6 +140,7 @@
   </div>
 
   <script src="config.js"></script>
+  <script src="core.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

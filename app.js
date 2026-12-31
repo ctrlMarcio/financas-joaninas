@@ -1,7 +1,8 @@
 // Finanças Joaninas — registo rápido.
 // A Sheet é a fonte de verdade; este ecrã é só um atalho.
 // Tudo guarda primeiro no telemóvel (localStorage) e depois tenta
-// enviar para a Sheet, se config.js tiver o endpoint preenchido.
+// enviar para a Sheet ligada neste telemóvel (secção "Ligar à minha
+// Google Sheet"), ou para a de config.js numa instalação privada.
 
 (function () {
   "use strict";
@@ -11,6 +12,7 @@
   var CUSTOM_KEY = "joaninas.customCategories.v1";
   var LAST_KEY = "joaninas.lastSelection.v1";
   var HINT_KEY = "joaninas.installHintDismissed.v1";
+  var CONN_KEY = "joaninas.connection.v1"; // {endpoint, secret} só neste telemóvel
 
   var els = {
     form: document.getElementById("quickAdd"),
@@ -32,6 +34,12 @@
     toastUndo: document.getElementById("toastUndo"),
     installHint: document.getElementById("installHint"),
     installHintClose: document.getElementById("installHintClose"),
+    sheetEndpoint: document.getElementById("sheetEndpoint"),
+    sheetSecret: document.getElementById("sheetSecret"),
+    sheetSave: document.getElementById("sheetSave"),
+    sheetTest: document.getElementById("sheetTest"),
+    sheetClear: document.getElementById("sheetClear"),
+    sheetSettingsStatus: document.getElementById("sheetSettingsStatus"),
   };
 
   var state = {
@@ -90,7 +98,22 @@
     return base.concat(extra.filter(function (c) { return base.indexOf(c) === -1; }));
   }
 
-  var endpoint = function () { return (CFG.sheetEndpointUrl || "").trim(); };
+  // Ligação guardada neste telemóvel tem prioridade sobre config.js.
+  function connection() { return load(CONN_KEY, null); }
+
+  function endpoint() {
+    var c = connection();
+    return ((c && c.endpoint) || CFG.sheetEndpointUrl || "").trim();
+  }
+
+  function sharedSecret() {
+    var c = connection();
+    return (c && c.secret) || CFG.sharedSecret || "";
+  }
+
+  function needsSync(entry) {
+    return entry.sync === "pending" || (entry.sync === "local" && !!endpoint());
+  }
 
   // ---------- render ----------
 
@@ -214,11 +237,12 @@
   }
 
   function renderSyncStatus() {
+    renderConnectionStatus();
     if (!endpoint()) {
-      els.syncStatus.textContent = "Modo local: registos guardados só neste telemóvel.";
+      els.syncStatus.textContent = "Modo local — liga a tua Sheet abaixo para guardar lá também.";
       return;
     }
-    var pending = state.entries.filter(function (e) { return e.sync === "pending"; }).length;
+    var pending = state.entries.filter(function (e) { return needsSync(e); }).length;
     els.syncStatus.textContent = pending === 0
       ? "Sincronizado com a Sheet ✓"
       : pending + (pending === 1 ? " registo a aguardar sincronização…" : " registos a aguardar sincronização…");
@@ -298,14 +322,19 @@
 
   // Envia um registo para a Sheet. Falhas ficam "pending" e são
   // tentadas de novo no próximo arranque / na próxima gravação.
+  // O Apps Script não manda cabeçalhos CORS, por isso o POST vai em
+  // no-cors: resposta opaca = entregue ao nível de rede. Uma secret
+  // errada só se deteta vendo a linha na Sheet (passo de teste);
+  // a dedupe por id no script torna os retries seguros.
   function syncEntry(entry) {
     var url = endpoint();
     if (!url) return Promise.resolve();
     return fetch(url, {
       method: "POST",
+      mode: "no-cors",
       headers: { "Content-Type": "text/plain;charset=UTF-8" },
       body: JSON.stringify({
-        secret: CFG.sharedSecret || "",
+        secret: sharedSecret(),
         id: entry.id,
         date: entry.date,
         amount: entry.amount,
@@ -313,8 +342,7 @@
         category: entry.category,
         note: entry.note || "",
       }),
-    }).then(function (res) {
-      if (!res.ok) throw new Error("HTTP " + res.status);
+    }).then(function () {
       markSynced(entry.id);
     }).catch(function () {
       // Fica pending; o ponto amarelo na lista mostra o estado.
@@ -324,7 +352,7 @@
 
   function syncPending() {
     if (!endpoint()) return;
-    var pending = state.entries.filter(function (e) { return e.sync === "pending"; });
+    var pending = state.entries.filter(function (e) { return needsSync(e); });
     pending.reduce(function (chain, entry) {
       return chain.then(function () { return syncEntry(entry); });
     }, Promise.resolve());
@@ -415,12 +443,87 @@
     save(HINT_KEY, true);
   });
 
+  // ---------- ligação à Sheet (só neste telemóvel) ----------
+
+  function renderConnectionStatus(extra) {
+    if (extra) { els.sheetSettingsStatus.textContent = extra; return; }
+    els.sheetSettingsStatus.textContent = endpoint()
+      ? "Ligado ✓ — os registos novos (e os pendentes) vão para a tua Sheet."
+      : "Ainda não ligado. Sem ligação, tudo fica só neste telemóvel.";
+  }
+
+  function fillConnectionInputs() {
+    var c = connection();
+    if (c) {
+      els.sheetEndpoint.value = c.endpoint || "";
+      els.sheetSecret.value = c.secret || "";
+    }
+  }
+
+  function clearConnection() {
+    try { localStorage.removeItem(CONN_KEY); } catch (e) { /* sem acesso */ }
+    els.sheetEndpoint.value = "";
+    els.sheetSecret.value = "";
+  }
+
+  els.sheetSave.addEventListener("click", function () {
+    var ep = els.sheetEndpoint.value.trim();
+    if (!ep) {
+      clearConnection();
+      renderAll();
+      showToast("Ligação desligada.");
+      return;
+    }
+    if (ep.indexOf("https://") !== 0 && ep.indexOf("http://") !== 0) {
+      renderConnectionStatus("O URL deve começar por https://");
+      return;
+    }
+    save(CONN_KEY, { endpoint: ep, secret: els.sheetSecret.value });
+    renderAll();
+    renderConnectionStatus("Ligado ✓ — guarda um registo de teste e confirma a linha na Sheet.");
+    syncPending();
+    showToast("Sheet ligada ✓");
+  });
+
+  els.sheetClear.addEventListener("click", function () {
+    clearConnection();
+    renderAll();
+    renderConnectionStatus("Ainda não ligado. Sem ligação, tudo fica só neste telemóvel.");
+    showToast("Ligação desligada.");
+  });
+
+  els.sheetTest.addEventListener("click", function () {
+    var ep = els.sheetEndpoint.value.trim() || endpoint();
+    if (!ep) { renderConnectionStatus("Liga primeiro (guarda o URL e a secret)."); return; }
+    renderConnectionStatus("A testar…");
+    fetch(ep, { mode: "no-cors" }).then(function () {
+      renderConnectionStatus("O servidor respondeu ✓. Guarda um registo de teste e confirma a linha na Sheet.");
+    }).catch(function () {
+      renderConnectionStatus("Não respondeu — confere o URL (tem de acabar em /exec).");
+    });
+  });
+
+  // Link de ligação: appURL#sheet=<URL encoded>&secret=<secret encoded>
+  // O fragmento nunca é enviado ao servidor; é guardado e apagado do URL.
+  function importFromHash() {
+    if (!window.location.hash) return false;
+    var params = new URLSearchParams(window.location.hash.slice(1));
+    var ep = (params.get("sheet") || "").trim();
+    if (!ep) return false;
+    save(CONN_KEY, { endpoint: ep, secret: params.get("secret") || "" });
+    window.history.replaceState(null, "", window.location.pathname + window.location.search);
+    return true;
+  }
+
   // ---------- arranque ----------
 
+  var importedConnection = importFromHash();
   if (new URLSearchParams(window.location.search).get("seed") === "demo") seedDemo();
   els.currency.textContent = CFG.currencySymbol || "€";
   els.date.value = todayLocalISO();
+  fillConnectionInputs();
   renderAll();
+  if (importedConnection) showToast("Sheet ligada ✓ — novos registos vão para lá.");
   maybeShowInstallHint();
   syncPending();
   window.addEventListener("online", syncPending);

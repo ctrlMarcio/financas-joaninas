@@ -16,7 +16,8 @@ Sem ligação à Sheet configurada, tudo fica guardado no telemóvel
 
 Passo a passo completo em [`docs/setup.md`](docs/setup.md):
 Sheet com aba `Transactions` → Apps Script (`appsscript/Code.gs`) →
-secret → publicar web app → colar URL + secret em `config.js`.
+secret → publicar web app → ligar no telemóvel dela (a app guarda URL +
+secret só nesse telemóvel; os ficheiros publicados ficam sem secret).
 
 ## Editar categorias, moeda, etc.
 

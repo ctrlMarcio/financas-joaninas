@@ -67,15 +67,38 @@ qualquer pessoa com o URL poderia escrever na Sheet.
 
 ## 5. Ligar a app
 
-Em `config.js` (na raiz deste repositório), preenche:
+**Ligação recomendada — só no telemóvel dela.** Os ficheiros publicados
+ficam sem URL nem secret (se a app for pública, ninguém consegue
+escrever na Sheet dela a partir dos ficheiros). No iPhone dela:
 
-```js
-sheetEndpointUrl: "https://script.google.com/macros/s/XXXX/exec",
-sharedSecret: "joaninas-2026-alface", // a mesma do passo 3
+1. Abre a app e expande **"Ligar à minha Google Sheet"** (no fim do ecrã).
+2. Cola o URL do passo 4 (`…/exec`) e a secret do passo 3.
+3. Toca em **Guardar ligação** → **Testar**. O teste confirma que o
+   servidor responde; a secret certa confirma-se no passo 6 (linha
+   visível na Sheet).
+4. Os registos já guardados no telemóvel sobem também na sincronização
+   seguinte.
+
+Alternativa por link (para não colar à mão): envia-lhe um link privado
+com o fragmento preenchido e ela abre-o uma vez (pode apagar a mensagem
+a seguir):
+
+```
+https://<a-tua-app>/#sheet=https%3A%2F%2Fscript.google.com%2Fmacros%2Fs%2FXXXX%2Fexec&secret=joaninas-2026-alface
 ```
 
-Faz commit/push e a app passa a sincronizar. Sem estes valores, fica em
-modo local — nada se perde, fica tudo no telemóvel.
+A app guarda a ligação, apaga o fragmento do URL e mostra "Sheet ligada ✓".
+O fragmento nunca é enviado ao servidor. Nota: se ela abrir o link e só
+depois adicionar ao ecrã principal, confirma no ícone instalado se diz
+"Ligado"; se disser modo local, usa os campos dentro da app (passos 1–3).
+
+**Alternativa (instalação privada, não pública):** preencher
+`sheetEndpointUrl` e `sharedSecret` em `config.js` no repositório e
+publicar — a app nasce ligada. Não fazer isto numa publicação pública:
+o `config.js` fica legível por qualquer visitante.
+
+Sem qualquer ligação, a app fica em modo local — nada se perde, fica
+tudo no telemóvel.
 
 ## 6. Testar
 

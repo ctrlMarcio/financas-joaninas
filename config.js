@@ -6,10 +6,10 @@
 window.JOANINAS_CONFIG = {
 
   // --- Ligação à Google Sheet ---------------------------------
-  // 1. Cola aqui o URL do web app do Apps Script (acaba em /exec).
-  // 2. Escreve aqui a mesma "secret" que puseste no Apps Script
-  //    (Project settings > Script properties > SECRET).
-  // Vazio = modo local: tudo fica guardado no telemóvel (localStorage).
+  // Recomendado (app pública): deixar vazio aqui e ligar no telemóvel
+  // dela, em "Ligar à minha Google Sheet" — o URL e a secret ficam só
+  // no telemóvel dela, nunca publicados. Ver docs/setup.md §5.
+  // Estes campos são apenas um atalho para uma instalação privada tua.
   sheetEndpointUrl: "",
   sharedSecret: "",
 

@@ -23,7 +23,7 @@ verdadeira.
 3. Faz os passos 1–6 todos nessa cópia de teste e confirma com os
    testes do passo 7. Quando estiver tudo a funcionar, repete os
    mesmos passos na Sheet verdadeira (são 5 minutos — o script vive
-   dentro de cada folha, por isso pasta-se em cada uma).
+   dentro de cada folha, por isso cola-se em cada uma).
 
 ## 1. Confirmar o ano na Definições
 
@@ -37,10 +37,11 @@ registo de outro ano fica guardado, mas não entra em nenhum mês.
 1. Na Sheet (a cópia de teste): menu **Extensions → Apps Script**
    (Extensões → Apps Script). Abre o editor.
 2. Apaga o `function myFunction()` que lá está.
-3. Copia o conteúdo do ficheiro `appsscript/Code.gs` do
-   repositório da app (github.com/ctrlMarcio/financas-joaninas →
-   ficheiro `Code.gs` → copiar tudo) e cola no editor, substituindo
-   o que lá está.
+3. Copia o conteúdo do ficheiro do repositório — o caminho completo
+   é **`appsscript/Code.gs`** (github.com/ctrlMarcio/financas-joaninas
+   → pasta `appsscript` → ficheiro `Code.gs` → copiar tudo) — e cola
+   no editor, substituindo o que lá está. O código já traz no topo a
+   anotação `@OnlyCurrentDoc`: mantém-na quando colares.
 4. Guarda com o ícone do disquete (ou Ctrl+S) e, se perguntar o
    nome do projeto, chama-lhe `O meu dinheiro`.
 
@@ -71,7 +72,8 @@ Resumo, para os ganhos entrarem nos GANHOS de cada mês.
 2. **Primeira vez:** o Google mostra um ecrã de autorizações.
    É normal para scripts teus: **Review permissions** → escolhe a
    tua conta → **Advanced** → **Go to the project** → **Allow**.
-   O script só acede a esta própria spreadsheet.
+   Com a anotação `@OnlyCurrentDoc` que o código já traz, o script
+   só consegue aceder a esta spreadsheet — a nenhum outro ficheiro.
 3. No fim, vê o **Execution log** (em baixo): deve dizer que a
    folha Ganhos foi criada (ou já existia) e que células do Resumo
    foram ligadas. Se alguma célula dos GANHOS (linha 5 do Resumo)
@@ -100,8 +102,8 @@ Resumo, para os ganhos entrarem nos GANHOS de cada mês.
 
 ## 6. Ligar no telemóvel
 
-1. Abre a app no iPhone e toca no separador **Sheet** (em baixo,
-   à direita).
+1. Abre a app no iPhone e toca na **engrenagem** no canto superior
+   direito do Início (abre o ecrã **A tua Sheet**).
 2. Em **Endereço da ligação**, cola o URL do passo 5 (acaba em
    `/exec`). Em **Palavra-passe**, escreve a frase do passo 3.
 3. Toca em **Guardar ligação** e depois em **Testar ligação**. O
@@ -151,9 +153,10 @@ Resumo, para os ganhos entrarem nos GANHOS de cada mês.
   categoria, a descrição (opcional), a data e **Guardar**.
   Toca no montante no passo 2 para voltar atrás e corrigir o valor.
   Para um ganho, muda para o modo **Ganho** no topo da folha.
-- Separadores em baixo: **Início** (mês e movimentos do mês),
+- Separadores em baixo: **Início** (mês e movimentos do mês) e
   **Histórico** (todos os registos; é aqui que se apaga, com
-  **Anular** para voltar atrás) e **Sheet** (ligação e definições).
+  **Anular** para voltar atrás). A engrenagem no topo do Início
+  abre o ecrã **A tua Sheet** (ligação e definições).
 - Sem rede, a app guarda tudo no telemóvel e sincroniza quando a
   rede voltar.
 - Se guardares um registo com um ano diferente do da Definições
@@ -164,7 +167,7 @@ Resumo, para os ganhos entrarem nos GANHOS de cada mês.
 
 | O que vês | O que quer dizer / fazer |
 | --- | --- |
-| "a palavra-passe da ligação não confere" | A palavra-passe na app (tab Sheet) ou a `SECRET` no script (passo 3) está diferente. Igualares as duas. |
+| "a palavra-passe da ligação não confere" | A palavra-passe na app (ecrã da Sheet, pela engrenagem) ou a `SECRET` no script (passo 3) está diferente. Igualares as duas. |
 | "respondeu com um erro" / erro ao testar | O endereço não é o do web app publicado, ou falta `/exec`, ou a publicação não está **Anyone/Me**. Volta ao passo 5. |
 | "Não consegui chegar à tua Sheet" | Rede fraca/sem rede, ou o endereço está mal colado (sem espaços). Toca em **Tentar outra vez**. |
 | Fica "a aguardar sincronização" | Vê a mensagem por baixo do cartão do mês no Início — diz a razão em linguagem simples. Nada fica marcado como sincronizado à falsa fé. |
@@ -175,8 +178,8 @@ Resumo, para os ganhos entrarem nos GANHOS de cada mês.
 - Quem tiver o endereço `/exec` **e** a palavra-passe escreve na
   Sheet. Não partilhes nenhum dos dois; a palavra-passe pode ser
   trocada quando quiseres (passo 3 na Sheet + campo novo na app).
-- Para desligar só o telemóvel: tab **Sheet** → **Desligar esta
-  Sheet**. Os registos já guardados no telemóvel ficam lá.
+- Para desligar só o telemóvel: ecrã da **Sheet** (engrenagem no
+  Início) → **Desligar esta Sheet**. Os registos já guardados no telemóvel ficam lá.
 - A app guardada fica sem endereço nem palavra-passe nos ficheiros
   publicados — só existem neste telemóvel.
 

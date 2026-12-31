@@ -70,7 +70,7 @@
     tabHome: document.getElementById("tabHome"),
     tabHistory: document.getElementById("tabHistory"),
     tabAdd: document.getElementById("tabAdd"),
-    tabSheet: document.getElementById("tabSheet"),
+    openSettings: document.getElementById("openSettings"),
     brandSub: document.getElementById("brandSub"),
     addOverlay: document.getElementById("addOverlay"),
     addDim: document.getElementById("addDim"),
@@ -221,11 +221,11 @@
     history: els.viewHistory,
     sheet: els.viewSheet,
   };
-  var tabByView = { home: els.tabHome, history: els.tabHistory, sheet: els.tabSheet };
+  var tabByView = { home: els.tabHome, history: els.tabHistory };
   function showView(name) {
     Object.keys(views).forEach(function (key) {
       views[key].hidden = key !== name;
-      tabByView[key].classList.toggle("on", key === name);
+      if (tabByView[key]) tabByView[key].classList.toggle("on", key === name);
     });
     window.scrollTo(0, 0);
     if (name === "home") CORE.refreshMonth(state.viewMonthKey);
@@ -234,7 +234,7 @@
 
   els.tabHome.addEventListener("click", function () { showView("home"); });
   els.tabHistory.addEventListener("click", function () { showView("history"); });
-  els.tabSheet.addEventListener("click", function () { showView("sheet"); });
+  els.openSettings.addEventListener("click", function () { showView("sheet"); });
   els.tabAdd.addEventListener("click", function () {
     setMode("expense");
     showStep(1);

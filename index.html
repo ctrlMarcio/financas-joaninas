@@ -26,7 +26,8 @@
     <symbol id="i-roupa" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M9.2 4.8 4 7.8l1.9 4 2.1-1.1v8.5h8v-8.5l2.1 1.1 1.9-4-5.2-3a3 3 0 0 1-5.6 0z"/></g></symbol>
     <symbol id="i-viagens" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-6.2-5.5-6.2-10.3a6.2 6.2 0 1 1 12.4 0C18.2 15.5 12 21 12 21z"/><circle cx="12" cy="10.7" r="2.3"/></g></symbol>
     <symbol id="i-outros-queros" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4.2 12.6 9.4 17.8 11 12.6 12.6 11 17.8 9.4 12.6 4.2 11 9.4 9.4z"/><path d="M18.6 15.8l.8 2.2 2.2.8-2.2.8-.8-2.2-.8-2.2-2.2-.8 2.2-.8z"/></g></symbol>
-    <symbol id="i-home" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 11.5 12 4l8 7.5"/><path d="M6.5 9.6V20h11V9.6"/><path d="M10 20v-5h4v5"/></g></symbol>
+<symbol id="i-gear" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82V9a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></g></symbol>
+        <symbol id="i-home" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 11.5 12 4l8 7.5"/><path d="M6.5 9.6V20h11V9.6"/><path d="M10 20v-5h4v5"/></g></symbol>
     <symbol id="i-list" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1.1" fill="currentColor" stroke="none"/><circle cx="4.5" cy="12" r="1.1" fill="currentColor" stroke="none"/><circle cx="4.5" cy="18" r="1.1" fill="currentColor" stroke="none"/></g></symbol>
     <symbol id="i-sheet" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="2.5"/><path d="M4 9.3h16M4 14.7h16M9.3 9.3v10.4M14.7 9.3v10.4"/></g></symbol>
     <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></symbol>
@@ -48,6 +49,7 @@
       <header class="topbar">
         <div class="logo" aria-hidden="true">€</div>
         <div class="brand"><b>O meu dinheiro</b><span id="brandSub">—</span></div>
+        <button type="button" id="openSettings" class="gear" aria-label="Definições da Sheet"><svg aria-hidden="true"><use href="#i-gear"/></svg></button>
       </header>
 
       <section class="summary" aria-label="Este mês">
@@ -140,9 +142,8 @@
   <!-- ============ TAB BAR ============ -->
   <nav class="tabbar" aria-label="Ecrãs">
     <button type="button" class="tab on" id="tabHome"><svg aria-hidden="true"><use href="#i-home"/></svg>Início</button>
-    <button type="button" class="tab" id="tabHistory"><svg aria-hidden="true"><use href="#i-list"/></svg>Histórico</button>
     <button type="button" class="tab center" id="tabAdd"><span class="cplus"><svg aria-hidden="true"><use href="#i-plus"/></svg></span>Adicionar</button>
-    <button type="button" class="tab" id="tabSheet"><svg aria-hidden="true"><use href="#i-sheet"/></svg>Sheet</button>
+    <button type="button" class="tab" id="tabHistory"><svg aria-hidden="true"><use href="#i-list"/></svg>Histórico</button>
   </nav>
 
   <!-- ============ FOLHA DE ADICIONAR ============ -->

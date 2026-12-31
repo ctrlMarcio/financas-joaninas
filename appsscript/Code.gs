@@ -1,4 +1,5 @@
 /**
+ * @OnlyCurrentDoc
  * Finanças Joaninas — ponte entre a app e a tua Google Sheet ("O meu dinheiro").
  *
  * Folhas usadas:

@@ -94,7 +94,6 @@
     categoryGroups: document.getElementById("categoryGroups"),
     description: document.getElementById("description"),
     descLabel: document.getElementById("descLabel"),
-    dateBtn: document.getElementById("dateBtn"),
     dateBtnLabel: document.getElementById("dateBtnLabel"),
     dateNative: document.getElementById("dateNative"),
     yearWarning: document.getElementById("yearWarning"),
@@ -764,10 +763,6 @@
     return /^\d{4}-\d{2}-\d{2}$/.test(v || "") ? v : null;
   }
 
-  els.dateBtn.addEventListener("click", function () {
-    try { els.dateNative.showPicker(); }
-    catch (e) { els.dateNative.focus(); els.dateNative.click(); }
-  });
   els.dateNative.addEventListener("change", updateDateBtn);
 
   // ---------- submeter ----------
@@ -785,7 +780,7 @@
     var date = composeDate();
     if (!date) {
       showToast("Escolhe uma data válida.");
-      els.dateBtn.focus();
+      els.dateNative.focus();
       return;
     }
 

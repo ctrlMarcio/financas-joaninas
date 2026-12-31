@@ -102,7 +102,13 @@ Resumo, para os ganhos entrarem nos GANHOS de cada mês.
 
 ## 6. Ligar no telemóvel
 
-1. Abre a app no iPhone e toca na **engrenagem** no canto superior
+> **Instala primeiro a app no ecrã principal (passo 8)** e faz a
+> ligação dentro da app instalada. No iPhone, o Safari e a app
+> instalada podem guardar os dados em separado, por isso uma ligação
+> feita no Safari pode não aparecer no ícone. Quando passares da cópia
+> de teste para a Sheet verdadeira, apaga primeiro os registos de teste.
+
+1. Abre a app pelo ícone no iPhone e toca na **engrenagem** no canto superior
    direito do Início (abre o ecrã **A tua Sheet**).
 2. Em **Endereço da ligação**, cola o URL do passo 5 (acaba em
    `/exec`). Em **Palavra-passe**, escreve a frase do passo 3.

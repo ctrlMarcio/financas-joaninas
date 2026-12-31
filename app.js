@@ -190,6 +190,9 @@
     sheetTest: document.getElementById("sheetTest"),
     sheetClear: document.getElementById("sheetClear"),
     sheetSettingsStatus: document.getElementById("sheetSettingsStatus"),
+    connectCode: document.getElementById("connectCode"),
+    connectBtn: document.getElementById("connectBtn"),
+    connectStatus: document.getElementById("connectStatus"),
   };
 
   var state = {
@@ -694,7 +697,9 @@
   }
 
   els.homeStatus.addEventListener("click", function () {
-    if (!CORE.endpoint()) showView("sheet");
+    if (CORE.endpoint()) return;
+    showView("sheet");
+    setTimeout(function () { if (els.connectCode) els.connectCode.focus(); }, 60);
   });
   els.homeStatus.addEventListener("keydown", function (ev) {
     if (!CORE.endpoint() && (ev.key === "Enter" || ev.key === " ")) {
@@ -1149,6 +1154,30 @@
     els.sheetSecret.value = "";
   }
 
+  els.connectBtn.addEventListener("click", function () {
+    var parsed = CORE.parseConnectionCode(els.connectCode.value);
+    if (!parsed.ok) {
+      els.connectStatus.textContent = parsed.error;
+      return;
+    }
+    els.connectStatus.textContent = "A ligar…";
+    CORE.testConnection(parsed.endpoint, parsed.secret).then(function (result) {
+      if (!result.ok) {
+        els.connectStatus.textContent = "Não foi desta vez: " + result.error + " Nada foi guardado.";
+        return;
+      }
+      CORE.setConnection(parsed.endpoint, parsed.secret);
+      els.connectCode.value = ""; // não mostrar o código outra vez
+      els.connectStatus.textContent = "Ligada ✓" +
+        (result.year ? " — ano da Sheet: " + result.year + "." : ".") +
+        " A enviar o que faltava…";
+      renderAll();
+      showToast("Sheet ligada ✓");
+      CORE.flushAll();
+      CORE.refreshMonth(state.viewMonthKey);
+    });
+  });
+
   els.sheetSave.addEventListener("click", function () {
     var ep = els.sheetEndpoint.value.trim();
     if (!ep) {
@@ -1198,17 +1227,6 @@
     });
   });
 
-  // Link de ligação: appURL#sheet=<URL encoded>&secret=<secret encoded>
-  // O fragmento nunca é enviado ao servidor; é guardado e apagado do URL.
-  function importFromHash() {
-    if (!window.location.hash) return false;
-    var params = new URLSearchParams(window.location.hash.slice(1));
-    var ep = (params.get("sheet") || "").trim();
-    if (!ep) return false;
-    CORE.setConnection(ep, params.get("secret") || "");
-    window.history.replaceState(null, "", window.location.pathname + window.location.search);
-    return true;
-  }
 
   // ---------- iPhone install hint ----------
 
@@ -1227,7 +1245,6 @@
 
   // ---------- arranque ----------
 
-  var importedConnection = importFromHash();
   if (new URLSearchParams(window.location.search).get("seed") === "demo") {
     CORE.seedDemo([
       { amount: 12.5, category: "Supermercado", description: "Compras da semana" },
@@ -1244,7 +1261,6 @@
   fillConnectionInputs();
   renderAll();
   renderConnectionStatus();
-  if (importedConnection) showToast("Sheet ligada ✓ — novos registos vão para lá.");
   maybeShowInstallHint();
   if (CORE.endpoint()) {
     CORE.flushAll();

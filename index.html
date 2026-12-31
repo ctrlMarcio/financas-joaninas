@@ -199,17 +199,27 @@
           <div class="statusrow"><span class="live" id="connDot"></span><b id="connLine">Sem ligação</b><span class="when" id="connWhen"></span></div>
           <p id="connHelp">Liga a tua Google Sheet e os registos vão para lá logo a seguir a guardares.</p>
         </div>
-        <p class="kick">Ligação</p>
+        <p class="kick">Código de ligação</p>
         <div class="setcard">
-          <p class="first">Cola aqui o endereço da ligação e a tua palavra-passe. Ficam guardados só neste telemóvel — nunca são publicados com a app.</p>
-          <label class="slabel" for="sheetEndpoint">Endereço da ligação</label>
-          <input id="sheetEndpoint" class="sfield-input" type="url" inputmode="url" autocomplete="off" placeholder="https://…/exec">
-          <label class="slabel" for="sheetSecret">Palavra-passe</label>
-          <input id="sheetSecret" class="sfield-input" type="password" autocomplete="off" placeholder="A tua palavra-passe">
+          <p class="first">Na tua Sheet, corre o menu <b>O meu dinheiro → Ligar telemóvel</b> e copia o código que lá aparece. Depois cola-o aqui. O código fica só neste telemóvel — nunca é publicado com a app.</p>
+          <label class="slabel" for="connectCode">Código de ligação</label>
+          <textarea id="connectCode" class="sfield-input codebox" rows="3" autocomplete="off" spellcheck="false" placeholder="Cola aqui o código da tua Sheet"></textarea>
+          <button type="button" id="connectBtn" class="save"><svg aria-hidden="true"><use href="#i-check"/></svg><span>Ligar</span></button>
+          <p class="settings-status" id="connectStatus"></p>
         </div>
-        <button type="button" id="sheetSave" class="save"><svg aria-hidden="true"><use href="#i-check"/></svg><span>Guardar ligação</span></button>
-        <button type="button" id="sheetTest" class="btn2">Testar ligação</button>
-        <p class="settings-status" id="sheetSettingsStatus"></p>
+        <details id="manualLigar" class="manualbox">
+          <summary>Ligar manualmente</summary>
+          <div class="setcard">
+            <p class="first">Se não tiveres o código, podes colar aqui o endereço da ligação e a tua palavra-passe (os dois estão no Deploy da Sheet e nas Script properties).</p>
+            <label class="slabel" for="sheetEndpoint">Endereço da ligação</label>
+            <input id="sheetEndpoint" class="sfield-input" type="url" inputmode="url" autocomplete="off" placeholder="https://…/exec">
+            <label class="slabel" for="sheetSecret">Palavra-passe</label>
+            <input id="sheetSecret" class="sfield-input" type="password" autocomplete="off" placeholder="A tua palavra-passe">
+          </div>
+          <button type="button" id="sheetSave" class="save"><svg aria-hidden="true"><use href="#i-check"/></svg><span>Guardar ligação</span></button>
+          <button type="button" id="sheetTest" class="btn2">Testar ligação</button>
+          <p class="settings-status" id="sheetSettingsStatus"></p>
+        </details>
         <p class="kick" id="dangerKick" hidden>Zona de perigo</p>
         <div class="setcard" id="dangerCard" hidden>
           <button type="button" id="sheetClear" class="btn-danger">Desligar esta Sheet</button>

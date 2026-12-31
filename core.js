@@ -549,6 +549,54 @@
   // ---------- testar ligação / ano da Sheet ----------
 
   // GET de leitura apenas: não escreve nada na Sheet (sem linha de teste).
+  // ---------- código de ligação (colado da janela da Sheet) ----------
+  //
+  // Formato: JOANINAS1.<base64url(JSON {v,url,secret})>.<djb2 hex6>
+  // O mesmo checksum do Code.gs. Aceita espaços, quebras de linha
+  // e texto à volta (mensagens copiadas). Se texto colar no fim do
+  // código, procura-se o prefixo cujo checksum bate certo.
+  // O código contém a palavra-passe: nunca é registado nem
+  // devolvido em mensagens de erro.
+
+  function codigoChecksum(s) {
+    var h = 5381;
+    for (var i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) >>> 0;
+    return ("000000" + h.toString(16)).slice(-6);
+  }
+
+  function parseConnectionCode(text) {
+    var raw = String(text || "");
+    var badCode = { ok: false, error: "Este código não funciona. Copia outra vez, com calma, o código todo da janela «Ligar telemóvel» da tua Sheet e cola-o aqui de novo." };
+    if (/JOANINAS0\./i.test(raw)) {
+      return { ok: false, error: "Este é um código de uma versão antiga. Na tua Sheet, corre outra vez o menu «O meu dinheiro → Ligar telemóvel» e copia o código novo." };
+    }
+    var compact = raw.replace(/\s+/g, "");
+    var idx = compact.indexOf("JOANINAS1.");
+    if (idx < 0) {
+      return { ok: false, error: "Não encontrei um código de ligação neste texto. Copia o código da janela «Ligar telemóvel» da tua Sheet (começa por JOANINAS1) e cola-o aqui." };
+    }
+    var m = compact.slice(idx + "JOANINAS1.".length)
+      .match(/^([A-Za-z0-9\-_]+)\.([0-9a-fA-F]{6})/);
+    if (!m) return badCode;
+    var payload = null;
+    for (var len = m[1].length; len >= 8; len--) {
+      var cand = m[1].slice(0, len);
+      if (codigoChecksum(cand) === m[2].toLowerCase()) { payload = cand; break; }
+    }
+    if (!payload) return badCode;
+    var b64 = payload.replace(/-/g, "+").replace(/_/g, "/");
+    while (b64.length % 4) b64 += "=";
+    var data;
+    try {
+      data = JSON.parse(atob(b64));
+    } catch (e) { return badCode; }
+    if (!data || data.v !== 1 || typeof data.url !== "string" || typeof data.secret !== "string" ||
+        !data.secret || !/^https?:\/\//.test(data.url) || !/\/exec(\?|$)/.test(data.url)) {
+      return badCode;
+    }
+    return { ok: true, endpoint: data.url.trim(), secret: data.secret };
+  }
+
   function testConnection(ep, secret) {
     ep = String(ep || "").trim();
     if (!ep) {
@@ -959,6 +1007,7 @@
     clearConnection: clearConnection,
     getSheetYear: getSheetYear,
     testConnection: testConnection,
+    parseConnectionCode: parseConnectionCode,
     refreshYear: refreshYear,
     currentMonthKey: currentMonthKey,
     getMonthOverview: getMonthOverview,

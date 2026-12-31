@@ -263,6 +263,215 @@ function ensureGanhosSheet(ss) {
 }
 
 /**
+ * Ligação em 1 código: menu "O meu dinheiro → Ligar telemóvel".
+ *
+ * Cria a palavra-passe (só se ainda não existir), corre a
+ * preparação dos Ganhos e mostra UM código para colares na app
+ * (Ajustes → Código de ligação → Ligar):
+ *   JOANINAS1.<payload>.<checksum>
+ * payload = base64url(JSON {v, url, secret}); checksum = djb2
+ * em hex (6 chars) do payload. O código contém a palavra-passe:
+ * nunca é escrito no log nem em nenhum endereço — só na janela
+ * de ligação, para a dona copiar.
+ *
+ * Correr outra vez mostra o MESMO código e não muda mais nada
+ * (a preparação é idempotente). "Criar código novo" substitui a
+ * palavra-passe (os telemóveis com o código antigo deixam de
+ * sincronizar) e mostra o código novo.
+ *
+ * Endereço publicado: usa-se o guardado à mão se for válido;
+ * senão tenta-se ScriptApp.getService().getUrl(). Esse método
+ * devolve o URL do web app publicado, mas tem pegas conhecidas:
+ * com apenas o deployment de teste ("head") devolve um endereço
+ * acabado em /dev, e sem publicação pode devolver vazio. Por
+ * isso o endereço só é aceite se for script.google.com/…/exec —
+ * caso contrário a janela pede o endereço /exec para colar, que
+ * fica guardado nas Script properties (WEBAPP_URL).
+ *
+ * Tudo com @OnlyCurrentDoc: o menu e as janelas só usam serviços
+ * desta spreadsheet (SpreadsheetApp, PropertiesService,
+ * HtmlService/Ui, Utilities, ScriptApp só para ler o URL).
+ */
+var WEBAPP_URL_PROP = "WEBAPP_URL";
+var CODIGO_PREFIX = "JOANINAS1.";
+
+function guardarSecret(s) {
+  PropertiesService.getScriptProperties().setProperty("SECRET", s);
+}
+
+function gerarPassword() {
+  // Dois UUIDs aleatórios em hex (sem nada legível nem registado).
+  return Utilities.getUuid().replace(/-/g, "") + Utilities.getUuid().replace(/-/g, "");
+}
+
+function b64urlEncode_(text) {
+  return Utilities.base64Encode(text).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+
+function checksumCodigo_(s) {
+  var h = 5381;
+  for (var i = 0; i < s.length; i++) {
+    h = ((h << 5) + h + s.charCodeAt(i)) >>> 0;
+  }
+  return ("000000" + h.toString(16)).slice(-6);
+}
+
+function urlValida_(u) {
+  if (!u) return false;
+  return /^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec(\?.*)?$/.test(String(u).trim());
+}
+
+function enderecoPublicado_() {
+  var props = PropertiesService.getScriptProperties();
+  var stored = props.getProperty(WEBAPP_URL_PROP);
+  if (urlValida_(stored)) return String(stored).trim();
+  var fromService = "";
+  try { fromService = ScriptApp.getService().getUrl() || ""; } catch (e) { fromService = ""; }
+  if (urlValida_(fromService)) return String(fromService).trim();
+  return "";
+}
+
+function montarCodigo_(url) {
+  var payload = b64urlEncode_(JSON.stringify({ v: 1, url: url, secret: getSecret() }));
+  return CODIGO_PREFIX + payload + "." + checksumCodigo_(payload);
+}
+
+function escHtml_(t) {
+  return String(t).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
+
+function linhasDigitadas_() {
+  var ss = getSpreadsheet();
+  var resumo = ss.getSheetByName(RESUMO_SHEET);
+  if (!resumo) return ["Folha " + RESUMO_SHEET + " não encontrada."];
+  var typed = [];
+  for (var month = 1; month <= 12; month++) {
+    var cell = resumo.getRange(5, month + 1);
+    var formula = cell.getFormula();
+    if (formula) {
+      if (formula.indexOf("=SUMIFS(Ganhos!") !== 0) {
+        typed.push(cell.getA1Notation() + " contém outra fórmula: " + formula);
+      }
+      continue;
+    }
+    var value = cell.getValue();
+    if (value !== "" && value !== null) typed.push(cell.getA1Notation() + " = " + value);
+  }
+  return typed;
+}
+
+function extrairDigitadas_(resumoMsg) {
+  var lines = String(resumoMsg || "").split("\n");
+  var out = [];
+  var inTyped = false;
+  lines.forEach(function (ln) {
+    if (ln.indexOf("ATENÇÃO") === 0) { inTyped = true; return; }
+    if (inTyped && ln.trim()) out.push(ln.trim());
+  });
+  if (!out.length && String(resumoMsg || "").indexOf("não encontrada") !== -1) out.push(resumoMsg);
+  return out;
+}
+
+function dadosLigar_() {
+  var url = enderecoPublicado_();
+  return {
+    url: url,
+    codigo: url ? montarCodigo_(url) : "",
+    typed: linhasDigitadas_(),
+  };
+}
+
+function ligarBodyHtml_(d) {
+  var h = "";
+  if (d.codigo) {
+    h += '<p>Cola este código na app do telemóvel, em <b>Ajustes → Código de ligação → Ligar</b>. '
+      + 'É só para o teu telemóvel — trata-o como a tua palavra-passe e não o partilhes.</p>';
+    h += '<textarea id="codigo" readonly rows="3">' + escHtml_(d.codigo) + '</textarea>';
+    h += '<button onclick="copiarCodigo(this)">Copiar código</button>';
+  } else {
+    h += '<p><b>Ainda não sei o endereço publicado desta Sheet.</b> '
+      + 'Publica primeiro: <b>Deploy → New deployment → Web app</b> (Execute as: Me; Who has access: Anyone) '
+      + 'e copia o endereço que acaba em <b>/exec</b>. Depois cola-o aqui:</p>';
+    h += '<input id="urlManual" type="text" placeholder="https://script.google.com/macros/s/…/exec">';
+    h += '<p class="erro" id="urlErro"></p>';
+    h += '<button onclick="usarUrlManual(this)">Usar este endereço</button>';
+    h += '<p class="nota">Se o endereço acabar em <b>/dev</b>, é o de teste — não funciona no telemóvel.</p>';
+  }
+  if (d.typed && d.typed.length) {
+    h += '<div class="typed"><p><b>Células dos GANHOS escritas à mão (não foram alteradas):</b></p><ul>';
+    d.typed.forEach(function (t) { h += "<li>" + escHtml_(t) + "</li>"; });
+    h += "</ul><p class=\"nota\">Para esse mês passar a somar a folha Ganhos, apaga o valor da célula "
+      + "na folha Resumo e corre outra vez a preparação.</p></div>";
+  }
+  return h;
+}
+
+function mostrarLigar_(typedOverride) {
+  var d = dadosLigar_();
+  if (typedOverride) d.typed = typedOverride;
+  var html = "<!DOCTYPE html><html><head><base target=\"_top\">"
+    + "<style>body{font-family:Arial,sans-serif;margin:18px;color:#101828}"
+    + "h2{font-size:17px;margin:0 0 10px}p{font-size:13px;line-height:1.5}"
+    + "textarea{width:100%;box-sizing:border-box;font-family:monospace;font-size:12px;padding:8px;border:1px solid #D0D5DD;border-radius:8px}"
+    + "input{width:100%;box-sizing:border-box;font-size:13px;padding:8px;border:1px solid #D0D5DD;border-radius:8px}"
+    + "button{margin-top:10px;background:#101828;color:#fff;border:0;border-radius:9px;padding:9px 16px;font-size:13px;cursor:pointer}"
+    + ".erro{color:#B42318}.nota{color:#667085;font-size:12px}"
+    + ".typed{background:#FFFAEB;border:1px solid #FEDF89;border-radius:10px;padding:10px 14px;margin-top:14px}"
+    + ".typed ul{margin:6px 0;font-size:13px}</style></head><body>"
+    + "<h2>Código de ligação — O meu dinheiro</h2><div id=\"wrap\">" + ligarBodyHtml_(d) + "</div>"
+    + "<script>"
+    + "function copiarCodigo(btn){var t=document.getElementById('codigo');t.select();"
+    + "try{document.execCommand('copy');}catch(e){}"
+    + "if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(t.value);}"
+    + "btn.textContent='Copiado \\u2713';}"
+    + "function usarUrlManual(btn){var v=document.getElementById('urlManual').value;"
+    + "google.script.run.withSuccessHandler(function(html){"
+    + "if(html&&html.indexOf('__ERRO__')===0){document.getElementById('urlErro').textContent=html.slice(8);return;}"
+    + "document.getElementById('wrap').innerHTML=html;}).salvarUrlManual(v);}"
+    + "<\/script></body></html>";
+  SpreadsheetApp.getUi().showModalDialog(
+    HtmlService.createHtmlOutput(html).setWidth(520).setHeight(430),
+    "Ligar telemóvel");
+}
+
+/** Chamado pela janela quando se cola o endereço /exec à mão. */
+function salvarUrlManual(url) {
+  url = String(url || "").trim();
+  if (!urlValida_(url)) {
+    return "__ERRO__Esse endereço não é um /exec publicado. Cola o endereço que vem do Deploy → New deployment → Web app (acaba em /exec, não em /dev).";
+  }
+  PropertiesService.getScriptProperties().setProperty(WEBAPP_URL_PROP, url);
+  return ligarBodyHtml_(dadosLigar_());
+}
+
+function ligarTelemovel() {
+  if (!getSecret()) guardarSecret(gerarPassword());
+  var resumoMsg = ligarResumoAosGanhos();
+  mostrarLigar_(extrairDigitadas_(resumoMsg));
+}
+
+function criarCodigoNovo() {
+  var ui = SpreadsheetApp.getUi();
+  var r = ui.alert("Criar código novo?",
+    "A palavra-passe atual é substituída por uma nova.\n\n"
+    + "Os telemóveis ligados com o código antigo deixam de sincronizar "
+    + "até colares o novo código na app.\n\nContinuar?",
+    ui.ButtonSet.YES_NO);
+  if (r !== ui.Button.YES) return;
+  guardarSecret(gerarPassword());
+  var resumoMsg = ligarResumoAosGanhos();
+  mostrarLigar_(extrairDigitadas_(resumoMsg));
+}
+
+function onOpen() {
+  SpreadsheetApp.getUi().createMenu("O meu dinheiro")
+    .addItem("Ligar telemóvel", "ligarTelemovel")
+    .addItem("Criar código novo", "criarCodigoNovo")
+    .addToUi();
+}
+
+/**
  * SETUP (uma vez, à mão no editor): liga a folha Ganhos ao Resumo.
  *
  * Para cada mês em Resumo!B5:M5:

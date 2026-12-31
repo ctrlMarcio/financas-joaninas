@@ -1,4 +1,4 @@
-// Finanças Joaninas — registo rápido.
+// O meu dinheiro — registo rápido de gastos para a folha Gastos.
 // A Sheet é a fonte de verdade; este ecrã é só um atalho.
 // Tudo guarda primeiro no telemóvel (localStorage) e depois tenta
 // enviar para a Sheet ligada neste telemóvel (secção "Ligar à minha
@@ -9,22 +9,36 @@
 
   var CFG = window.JOANINAS_CONFIG || {};
   var ENTRIES_KEY = "joaninas.entries.v1";
-  var CUSTOM_KEY = "joaninas.customCategories.v1";
-  var LAST_KEY = "joaninas.lastSelection.v1";
+  var LAST_KEY = "joaninas.lastSelection.v2";
   var HINT_KEY = "joaninas.installHintDismissed.v1";
   var CONN_KEY = "joaninas.connection.v1"; // {endpoint, secret} só neste telemóvel
+
+  var CATEGORIES = CFG.categories || [];
+  var BOXES = [
+    { key: "TENHOS", title: "Tenhos" },
+    { key: "QUEROS", title: "Queros" },
+  ];
+
+  function catInfo(name) {
+    for (var i = 0; i < CATEGORIES.length; i++) {
+      if (CATEGORIES[i].name === name) return CATEGORIES[i];
+    }
+    return null;
+  }
+  function boxOf(name) { var c = catInfo(name); return c ? c.box : null; }
+  function iconOf(name) { var c = catInfo(name); return c ? c.icon : "🧾"; }
 
   var els = {
     form: document.getElementById("quickAdd"),
     amount: document.getElementById("amount"),
     amountError: document.getElementById("amountError"),
-    amountLabel: document.getElementById("amountLabel"),
     currency: document.getElementById("currencySymbol"),
-    typeExpense: document.getElementById("typeExpense"),
-    typeIncome: document.getElementById("typeIncome"),
-    chips: document.getElementById("categoryChips"),
-    date: document.getElementById("date"),
-    note: document.getElementById("note"),
+    categoryGroups: document.getElementById("categoryGroups"),
+    description: document.getElementById("description"),
+    dateDay: document.getElementById("dateDay"),
+    dateMonth: document.getElementById("dateMonth"),
+    dateYear: document.getElementById("dateYear"),
+    dateError: document.getElementById("dateError"),
     syncStatus: document.getElementById("syncStatus"),
     monthSummary: document.getElementById("monthSummary"),
     entryList: document.getElementById("entryList"),
@@ -43,10 +57,8 @@
   };
 
   var state = {
-    type: CFG.defaultType === "income" ? "income" : "expense",
     category: null,
-    entries: load(ENTRIES_KEY, []),
-    custom: load(CUSTOM_KEY, { expense: [], income: [] }),
+    entries: migrateEntries(load(ENTRIES_KEY, [])),
     toastTimer: null,
     toastUndoFn: null,
   };
@@ -66,11 +78,37 @@
     try { localStorage.setItem(key, JSON.stringify(value)); } catch (e) { /* sem espaço */ }
   }
 
-  function todayLocalISO() {
+  // Registos da v1 (com type/note e categorias inventadas) passam para
+  // o formato novo; os que não estão em Definições ficam só locais,
+  // porque a Sheet os recusaria (“?” na Caixa automático).
+  function migrateEntries(list) {
+    return (list || []).map(function (e) {
+      var box = boxOf(e.category);
+      return {
+        id: e.id,
+        date: e.date,
+        amount: e.amount,
+        description: e.description || e.note || "",
+        category: e.category || "",
+        box: e.box || box,
+        createdAt: e.createdAt || "",
+        sync: (!box && e.sync === "pending") ? "local" : (e.sync || "local"),
+      };
+    });
+  }
+
+  function todayParts() {
     var d = new Date();
-    var m = String(d.getMonth() + 1).padStart(2, "0");
-    var day = String(d.getDate()).padStart(2, "0");
-    return d.getFullYear() + "-" + m + "-" + day;
+    return { d: d.getDate(), m: d.getMonth() + 1, y: d.getFullYear() };
+  }
+
+  function toISO(y, m, d) {
+    return y + "-" + String(m).padStart(2, "0") + "-" + String(d).padStart(2, "0");
+  }
+
+  function fmtDate(iso) {
+    var p = String(iso || "").split("-");
+    return p.length === 3 ? p[2] + "/" + p[1] + "/" + p[0] : String(iso || "");
   }
 
   function newId() {
@@ -86,16 +124,11 @@
     return Math.round(value * 100) / 100;
   }
 
-  function formatMoney(amount, withSign) {
+  function formatMoney(amount) {
     var symbol = CFG.currencySymbol || "€";
-    var num = amount.toFixed(2).replace(".", ",");
-    return (withSign || "") + num + " " + symbol;
-  }
-
-  function categoriesFor(type) {
-    var base = (CFG.categories && CFG.categories[type]) || ["Outro"];
-    var extra = state.custom[type] || [];
-    return base.concat(extra.filter(function (c) { return base.indexOf(c) === -1; }));
+    var parts = amount.toFixed(2).split(".");
+    var grouped = parts[0].replace(/\B(?=(\d{3})+(?!\d))/g, ".");
+    return grouped + "," + parts[1] + " " + symbol;
   }
 
   // Ligação guardada neste telemóvel tem prioridade sobre config.js.
@@ -112,80 +145,66 @@
   }
 
   function needsSync(entry) {
-    return entry.sync === "pending" || (entry.sync === "local" && !!endpoint());
+    return entry.sync === "pending" || (entry.sync === "local" && !!endpoint() && !!entry.box);
   }
 
   // ---------- render ----------
 
-  function renderType() {
-    var isExpense = state.type === "expense";
-    els.typeExpense.classList.toggle("on", isExpense);
-    els.typeExpense.classList.toggle("expense", isExpense);
-    els.typeIncome.classList.toggle("on", !isExpense);
-    els.typeIncome.classList.toggle("income", !isExpense);
-    els.typeExpense.setAttribute("aria-selected", String(isExpense));
-    els.typeIncome.setAttribute("aria-selected", String(!isExpense));
-    els.amountLabel.textContent = isExpense ? "Quanto gastaste?" : "Quanto recebeste?";
-  }
-
   function renderChips() {
-    var list = categoriesFor(state.type);
-    if (list.indexOf(state.category) === -1) {
+    var names = CATEGORIES.map(function (c) { return c.name; });
+    if (names.indexOf(state.category) === -1) {
       var last = load(LAST_KEY, {});
-      state.category = last[state.type] && list.indexOf(last[state.type]) !== -1
-        ? last[state.type] : list[0];
+      state.category = names.indexOf(last.category) !== -1 ? last.category
+        : (names.indexOf("Supermercado") !== -1 ? "Supermercado" : (names[0] || ""));
     }
-    els.chips.innerHTML = "";
-    list.forEach(function (cat) {
-      var btn = document.createElement("button");
-      btn.type = "button";
-      btn.className = "chip" + (cat === state.category ? " on" : "");
-      btn.textContent = cat;
-      btn.addEventListener("click", function () {
-        state.category = cat;
-        persistLast();
-        renderChips();
+    els.categoryGroups.innerHTML = "";
+    BOXES.forEach(function (box) {
+      var cats = CATEGORIES.filter(function (c) { return c.box === box.key; });
+      if (!cats.length) return;
+      var group = document.createElement("div");
+      group.className = "chip-group group-" + box.key.toLowerCase();
+
+      var title = document.createElement("p");
+      title.className = "chip-group-title";
+      title.textContent = box.title;
+      group.appendChild(title);
+
+      var wrap = document.createElement("div");
+      wrap.className = "chips";
+      cats.forEach(function (cat) {
+        var btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "chip" + (cat.name === state.category ? " on" : "");
+        var icon = document.createElement("span");
+        icon.className = "chip-icon";
+        icon.setAttribute("aria-hidden", "true");
+        icon.textContent = cat.icon;
+        btn.appendChild(icon);
+        btn.appendChild(document.createTextNode(cat.name));
+        btn.addEventListener("click", function () {
+          state.category = cat.name;
+          save(LAST_KEY, { category: cat.name });
+          renderChips();
+        });
+        wrap.appendChild(btn);
       });
-      els.chips.appendChild(btn);
+      group.appendChild(wrap);
+      els.categoryGroups.appendChild(group);
     });
-
-    var add = document.createElement("button");
-    add.type = "button";
-    add.className = "chip add";
-    add.textContent = "+ Nova";
-    add.addEventListener("click", function () {
-      var name = window.prompt("Nome da nova categoria:");
-      if (!name) return;
-      name = name.trim();
-      if (!name) return;
-      if (categoriesFor(state.type).indexOf(name) !== -1) {
-        state.category = name;
-      } else {
-        state.custom[state.type].push(name);
-        save(CUSTOM_KEY, state.custom);
-        state.category = name;
-      }
-      persistLast();
-      renderChips();
-    });
-    els.chips.appendChild(add);
-  }
-
-  function persistLast() {
-    var last = load(LAST_KEY, {});
-    last[state.type] = state.category;
-    save(LAST_KEY, last);
+    var selected = els.categoryGroups.querySelector(".chip.on");
+    if (selected) selected.scrollIntoView({ inline: "center", block: "nearest" });
   }
 
   function renderMonthSummary() {
-    var prefix = todayLocalISO().slice(0, 7);
-    var exp = 0, inc = 0;
+    var prefix = todayParts();
+    var prefixISO = prefix.y + "-" + String(prefix.m).padStart(2, "0");
+    var totals = { TENHOS: 0, QUEROS: 0 };
     state.entries.forEach(function (e) {
-      if (e.date.indexOf(prefix) !== 0) return;
-      if (e.type === "expense") exp += e.amount; else inc += e.amount;
+      if (e.date.indexOf(prefixISO) !== 0 || !e.box) return;
+      totals[e.box] = (totals[e.box] || 0) + e.amount;
     });
     els.monthSummary.textContent =
-      "Este mês:  −" + formatMoney(exp) + "  ·  +" + formatMoney(inc);
+      "Este mês · Tenhos " + formatMoney(totals.TENHOS) + " · Queros " + formatMoney(totals.QUEROS);
   }
 
   function renderEntries() {
@@ -197,27 +216,33 @@
       var li = document.createElement("li");
       li.className = "entry";
 
+      var bubble = document.createElement("div");
+      bubble.className = "entry-icon " + (entry.box === "QUEROS" ? "queros" : "tenhos");
+      bubble.setAttribute("aria-hidden", "true");
+      bubble.textContent = iconOf(entry.category);
+
       var main = document.createElement("div");
       main.className = "entry-main";
       var cat = document.createElement("div");
       cat.className = "entry-cat";
-      cat.textContent = entry.category;
+      cat.textContent = entry.category || "Gasto";
       var sub = document.createElement("div");
       sub.className = "entry-sub";
-      var parts = [entry.date];
-      if (entry.note) parts.push(entry.note);
+      var parts = [fmtDate(entry.date)];
+      if (entry.description) parts.push(entry.description);
       sub.textContent = parts.join(" · ");
       main.appendChild(cat);
       main.appendChild(sub);
 
       var amt = document.createElement("div");
-      amt.className = "entry-amount " + entry.type;
-      amt.textContent = formatMoney(entry.amount, entry.type === "expense" ? "−" : "+");
+      amt.className = "entry-amount";
+      amt.textContent = formatMoney(entry.amount);
 
+      li.appendChild(bubble);
       li.appendChild(main);
       li.appendChild(amt);
 
-      if (entry.sync === "pending") {
+      if (needsSync(entry)) {
         var dot = document.createElement("span");
         dot.className = "pending-dot";
         dot.title = "Aguardando sincronização com a Sheet";
@@ -249,7 +274,6 @@
   }
 
   function renderAll() {
-    renderType();
     renderChips();
     renderMonthSummary();
     renderEntries();
@@ -320,15 +344,15 @@
     renderAll();
   }
 
-  // Envia um registo para a Sheet. Falhas ficam "pending" e são
-  // tentadas de novo no próximo arranque / na próxima gravação.
+  // Envia um registo para Gastos. Falhas ficam "pending" e são tentadas
+  // de novo no próximo arranque / na próxima gravação.
   // O Apps Script não manda cabeçalhos CORS, por isso o POST vai em
   // no-cors: resposta opaca = entregue ao nível de rede. Uma secret
   // errada só se deteta vendo a linha na Sheet (passo de teste);
   // a dedupe por id no script torna os retries seguros.
   function syncEntry(entry) {
     var url = endpoint();
-    if (!url) return Promise.resolve();
+    if (!url || !entry.box) return Promise.resolve();
     return fetch(url, {
       method: "POST",
       mode: "no-cors",
@@ -338,9 +362,8 @@
         id: entry.id,
         date: entry.date,
         amount: entry.amount,
-        type: entry.type,
+        description: entry.description || "",
         category: entry.category,
-        note: entry.note || "",
       }),
     }).then(function () {
       markSynced(entry.id);
@@ -358,6 +381,38 @@
     }, Promise.resolve());
   }
 
+  // ---------- data (DD/MM/AAAA) ----------
+
+  function fillToday() {
+    var t = todayParts();
+    els.dateDay.value = String(t.d).padStart(2, "0");
+    els.dateMonth.value = String(t.m).padStart(2, "0");
+    els.dateYear.value = String(t.y);
+  }
+
+  function composeDate() {
+    var d = parseInt(els.dateDay.value, 10);
+    var m = parseInt(els.dateMonth.value, 10);
+    var y = parseInt(els.dateYear.value, 10);
+    if (!d || !m || !y || y < 2000 || y > 2100) return null;
+    var dt = new Date(y, m - 1, d);
+    if (dt.getFullYear() !== y || dt.getMonth() !== m - 1 || dt.getDate() !== d) return null;
+    return toISO(y, m, d);
+  }
+
+  function wireDateAdvance(input, next) {
+    input.addEventListener("input", function () {
+      input.value = input.value.replace(/\D/g, "");
+      var max = input === els.dateYear ? 4 : 2;
+      if (input.value.length >= max && next) next.focus();
+    });
+  }
+  wireDateAdvance(els.dateDay, els.dateMonth);
+  wireDateAdvance(els.dateMonth, els.dateYear);
+  wireDateAdvance(els.dateYear, null);
+
+  // ---------- submeter ----------
+
   els.form.addEventListener("submit", function (ev) {
     ev.preventDefault();
     var amount = parseAmount(els.amount.value);
@@ -368,13 +423,21 @@
     }
     els.amountError.hidden = true;
 
+    var date = composeDate();
+    if (!date) {
+      els.dateError.hidden = false;
+      els.dateDay.focus();
+      return;
+    }
+    els.dateError.hidden = true;
+
     var entry = {
       id: newId(),
-      date: els.date.value || todayLocalISO(),
+      date: date,
       amount: amount,
-      type: state.type,
-      category: state.category || "Outro",
-      note: els.note.value.trim(),
+      description: els.description.value.trim(),
+      category: state.category || "",
+      box: boxOf(state.category),
       createdAt: new Date().toISOString(),
       sync: endpoint() ? "pending" : "local",
     };
@@ -385,63 +448,34 @@
     showToast("Guardado ✓", function () { removeEntryById(entry.id); });
 
     els.amount.value = "";
-    els.note.value = "";
-    els.date.value = todayLocalISO();
+    els.description.value = "";
+    fillToday();
     els.amount.focus();
   });
-
-  els.typeExpense.addEventListener("click", function () { setType("expense"); });
-  els.typeIncome.addEventListener("click", function () { setType("income"); });
-
-  function setType(type) {
-    if (state.type === type) return;
-    state.type = type;
-    var list = categoriesFor(type);
-    var last = load(LAST_KEY, {});
-    state.category = last[type] && list.indexOf(last[type]) !== -1 ? last[type] : (list[0] || "Outro");
-    renderType();
-    renderChips();
-    els.amount.focus();
-  }
 
   // ---------- demo seed (pré-visualização) ----------
   // Abre a app com ?seed=demo para veres o aspeto com registos de exemplo.
   // Não faz nada se já houver registos.
   function seedDemo() {
     if (state.entries.length > 0) return;
-    var today = todayLocalISO();
+    var t = todayParts();
+    var today = toISO(t.y, t.m, t.d);
     var samples = [
-      { date: today, amount: 12.5, type: "expense", category: "Alimentação", note: "Supermercado" },
-      { date: today, amount: 6.2, type: "expense", category: "Transporte", note: "Metro" },
-      { date: today, amount: 45, type: "expense", category: "Lazer", note: "Jantar com amigas" },
-      { date: today, amount: 1800, type: "income", category: "Salário", note: "" },
-      { date: today, amount: 23.9, type: "expense", category: "Casa", note: "Detergente e papel" },
+      { amount: 12.5, category: "Supermercado", description: "Compras da semana" },
+      { amount: 6.2, category: "Transportes / combustível", description: "Metro" },
+      { amount: 45, category: "Comer fora / cafés", description: "Jantar com amigas" },
+      { amount: 38.4, category: "Faturas", description: "Eletricidade" },
+      { amount: 23.9, category: "Viagens", description: "Combo para o Porto" },
     ];
     samples.reverse().forEach(function (s) {
       state.entries.unshift({
-        id: newId(), date: s.date, amount: s.amount, type: s.type,
-        category: s.category, note: s.note,
+        id: newId(), date: today, amount: s.amount,
+        description: s.description, category: s.category, box: boxOf(s.category),
         createdAt: new Date().toISOString(), sync: "local",
       });
     });
     persistEntries();
   }
-
-  // ---------- iPhone install hint ----------
-
-  function maybeShowInstallHint() {
-    var standalone = window.matchMedia("(display-mode: standalone)").matches ||
-      window.navigator.standalone === true;
-    var isIOS = /iP(hone|ad|od)/.test(navigator.userAgent);
-    if (standalone || !isIOS) return;
-    if (load(HINT_KEY, false)) return;
-    els.installHint.hidden = false;
-  }
-
-  els.installHintClose.addEventListener("click", function () {
-    els.installHint.hidden = true;
-    save(HINT_KEY, true);
-  });
 
   // ---------- ligação à Sheet (só neste telemóvel) ----------
 
@@ -515,12 +549,28 @@
     return true;
   }
 
+  // ---------- iPhone install hint ----------
+
+  function maybeShowInstallHint() {
+    var standalone = window.matchMedia("(display-mode: standalone)").matches ||
+      window.navigator.standalone === true;
+    var isIOS = /iP(hone|ad|od)/.test(navigator.userAgent);
+    if (standalone || !isIOS) return;
+    if (load(HINT_KEY, false)) return;
+    els.installHint.hidden = false;
+  }
+
+  els.installHintClose.addEventListener("click", function () {
+    els.installHint.hidden = true;
+    save(HINT_KEY, true);
+  });
+
   // ---------- arranque ----------
 
   var importedConnection = importFromHash();
   if (new URLSearchParams(window.location.search).get("seed") === "demo") seedDemo();
   els.currency.textContent = CFG.currencySymbol || "€";
-  els.date.value = todayLocalISO();
+  fillToday();
   fillConnectionInputs();
   renderAll();
   if (importedConnection) showToast("Sheet ligada ✓ — novos registos vão para lá.");

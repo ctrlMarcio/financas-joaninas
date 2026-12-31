@@ -1,7 +1,8 @@
 # Finanças Joaninas
 
-App de iPhone super simples para registar despesas e receitas em segundos.
-A Google Sheet é onde fica tudo guardado a sério; a app é só o atalho.
+App de iPhone super simples para registar gastos em segundos, direto
+para a folha Gastos da tua Google Sheet. A Sheet é onde fica tudo
+guardado a sério; a app é só o atalho.
 
 ## Como usar
 
@@ -22,9 +23,11 @@ secret só nesse telemóvel; os ficheiros publicados ficam sem secret).
 ## Editar categorias, moeda, etc.
 
 Tudo num único sítio: [`config.js`](config.js) no início do projeto —
-categorias de despesa/receita, símbolo da moeda, tipo por omissão e a
-ligação à Sheet. Categorias novas também se criam dentro da app com o
-botão "+ Nova" (ficam guardadas no telemóvel).
+as 12 categorias da tua folha Definições (nome, Caixa TENHOS/QUEROS e
+ícone), símbolo da moeda e a ligação à Sheet. Os nomes têm de ser
+idênticos aos de Definições, senão a coluna "Caixa (automático)" não
+os reconhece. A app regista gastos na folha Gastos; os ganhos
+mensais continuam a escrever-se no Resumo, como até hoje.
 
 ## Correr localmente
 

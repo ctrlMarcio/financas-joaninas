@@ -1,40 +1,37 @@
 // ============================================================
 //  CONFIG — o único sítio que precisas de editar.
-//  Tudo o resto (categorias, moeda, ligação à Sheet) vive aqui.
+//  Categorias espelham a folha "Definições" da tua Sheet
+//  (Definições!A9:B20): o "name" tem de ser IDÊNTICO ao de lá,
+//  incluindo acentos, senão o "Caixa (automático)" não o reconhece.
+//  Se mudares uma categoria na Sheet, muda-a aqui também.
 // ============================================================
 
 window.JOANINAS_CONFIG = {
 
   // --- Ligação à Google Sheet ---------------------------------
   // Recomendado (app pública): deixar vazio aqui e ligar no telemóvel
-  // dela, em "Ligar à minha Google Sheet" — o URL e a secret ficam só
-  // no telemóvel dela, nunca publicados. Ver docs/setup.md §5.
-  // Estes campos são apenas um atalho para uma instalação privada tua.
+  // dela, em "Ligar à minha Google Sheet" — URL e secret ficam só lá.
   sheetEndpointUrl: "",
   sharedSecret: "",
 
-  // --- Moeda e comportamento ----------------------------------
+  // --- Moeda ---------------------------------------------------
   currencySymbol: "€",
-  defaultType: "expense", // "expense" (despesa) ou "income" (receita)
 
-  // --- Categorias ---------------------------------------------
-  // Edita esta lista à vontade: cada nome vira um botão no ecrã.
-  // (Mais tarde podem viver numa aba "Categories" da Sheet — ver docs/setup.md.)
-  categories: {
-    expense: [
-      "Alimentação",
-      "Casa",
-      "Transporte",
-      "Saúde",
-      "Lazer",
-      "Compras",
-      "Contas",
-      "Outro",
-    ],
-    income: [
-      "Salário",
-      "Extra",
-      "Outro",
-    ],
-  },
+  // --- Categorias (da tua folha Definições) --------------------
+  // "box" é a Caixa: TENHOS (50%) ou QUEROS (15%) dos ganhos.
+  // "icon" é só o desenho do botão na app.
+  categories: [
+    { name: "Renda", box: "TENHOS", icon: "🏠" },
+    { name: "Faturas", box: "TENHOS", icon: "💡" },
+    { name: "Supermercado", box: "TENHOS", icon: "🛒" },
+    { name: "Transportes / combustível", box: "TENHOS", icon: "🚗" },
+    { name: "Saúde", box: "TENHOS", icon: "💊" },
+    { name: "Outros necessários", box: "TENHOS", icon: "🧺" },
+    { name: "Comer fora / cafés", box: "QUEROS", icon: "☕" },
+    { name: "Hobbies", box: "QUEROS", icon: "🎨" },
+    { name: "Concertos / cultura", box: "QUEROS", icon: "🎟️" },
+    { name: "Roupa / acessórios", box: "QUEROS", icon: "👕" },
+    { name: "Viagens", box: "QUEROS", icon: "✈️" },
+    { name: "Outros queros", box: "QUEROS", icon: "✨" },
+  ],
 };

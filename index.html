@@ -3,10 +3,10 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#1f3d2b">
+  <meta name="theme-color" content="#1f4e46">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
-  <title>Finanças Joaninas</title>
+  <title>O meu dinheiro</title>
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="icons/icon-192.png">
@@ -15,7 +15,7 @@
 <body>
   <main class="app">
     <header class="top">
-      <h1>Finanças</h1>
+      <h1>O meu dinheiro</h1>
       <p class="month-summary" id="monthSummary">—</p>
     </header>
 
@@ -27,39 +27,45 @@
     </section>
 
     <form id="quickAdd" novalidate>
-      <div class="segmented" role="tablist" aria-label="Tipo">
-        <button type="button" id="typeExpense" class="seg-btn" role="tab">Despesa</button>
-        <button type="button" id="typeIncome" class="seg-btn" role="tab">Receita</button>
-      </div>
-
       <label class="amount-wrap">
-        <span class="amount-label" id="amountLabel">Quanto gastaste?</span>
-        <span class="amount-row">
-          <input id="amount" type="text" inputmode="decimal" autocomplete="off"
-                 placeholder="0,00" aria-label="Valor">
+        <span class="amount-label">Quanto foi?</span>
+        <span class="amount-field">
           <span class="currency" id="currencySymbol">€</span>
+          <input id="amount" type="text" inputmode="decimal" autocomplete="off"
+                 placeholder="0,00" aria-label="Valor em euros">
         </span>
       </label>
       <p class="field-error" id="amountError" hidden>Escreve um valor válido, por exemplo 12,50.</p>
 
-      <fieldset class="chips-field">
-        <legend>Categoria</legend>
-        <div id="categoryChips" class="chips"></div>
-      </fieldset>
-
-      <div class="row">
-        <label class="field">
-          <span>Data</span>
-          <input id="date" type="date">
-        </label>
-        <label class="field grow">
-          <span>Nota (opcional)</span>
-          <input id="note" type="text" autocomplete="off" placeholder="Ex.: mercado">
-        </label>
+      <div class="chips-block">
+        <span class="field-label">Categoria</span>
+        <div id="categoryGroups"></div>
       </div>
 
-      <button type="submit" class="save-btn" id="saveBtn">Guardar</button>
-      <p class="sync-status" id="syncStatus"></p>
+      <label class="field">
+        <span>Descrição</span>
+        <input id="description" type="text" autocomplete="off" placeholder="Ex.: compras da semana">
+      </label>
+
+      <div class="field">
+        <span>Data</span>
+        <div class="date-field" role="group" aria-label="Data em dia, mês e ano">
+          <input id="dateDay" type="text" inputmode="numeric" autocomplete="off"
+                 maxlength="2" placeholder="DD" aria-label="Dia">
+          <span class="date-sep" aria-hidden="true">/</span>
+          <input id="dateMonth" type="text" inputmode="numeric" autocomplete="off"
+                 maxlength="2" placeholder="MM" aria-label="Mês">
+          <span class="date-sep" aria-hidden="true">/</span>
+          <input id="dateYear" type="text" inputmode="numeric" autocomplete="off"
+                 maxlength="4" placeholder="AAAA" aria-label="Ano">
+        </div>
+      </div>
+      <p class="field-error" id="dateError" hidden>Data inválida — confere dia, mês e ano.</p>
+
+      <div class="save-actions">
+        <p class="sync-status" id="syncStatus"></p>
+        <button type="submit" class="save-btn" id="saveBtn">Guardar gasto</button>
+      </div>
     </form>
 
     <details class="sheet-settings" id="sheetSettings">
@@ -87,7 +93,18 @@
     <section class="recent">
       <h2>Recentes</h2>
       <ul id="entryList" class="entry-list"></ul>
-      <p class="empty-state" id="emptyState">Ainda não há registos. O primeiro demora 5 segundos.</p>
+      <div class="empty-state" id="emptyState">
+        <svg class="empty-art" viewBox="0 0 120 90" role="img" aria-label="Carteira">
+          <rect x="14" y="28" width="92" height="56" rx="14" fill="#1f4e46"/>
+          <rect x="14" y="28" width="92" height="18" rx="9" fill="#2c6b5f"/>
+          <circle cx="88" cy="58" r="7" fill="#ffefc0"/>
+          <circle cx="38" cy="14" r="13" fill="#ffefc0"/>
+          <text x="38" y="20" font-size="16" font-weight="bold" fill="#1f4e46" text-anchor="middle" font-family="Arial, sans-serif">€</text>
+          <circle cx="22" cy="10" r="4" fill="#f4c95d"/>
+          <circle cx="102" cy="12" r="4" fill="#f4c95d"/>
+        </svg>
+        <p>Ainda não tens gastos registados.<br>O primeiro leva 5 segundos 🌱</p>
+      </div>
     </section>
   </main>
 

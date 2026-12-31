@@ -46,7 +46,8 @@ qualquer pessoa com o URL poderia escrever na Sheet.
 1. No Apps Script: **Project settings** (engrenagem à esquerda)
    → **Script properties** → **Add script property**.
 2. Property: `SECRET` · Value: uma frase tua, ex.:
-   `joaninas-2026-alface` (inventada, longa o suficiente).
+   `a-tua-secret` (inventada por ti, longa o suficiente — nunca uma
+   frase de exemplo como esta).
 3. Guarda. Repete a mesma frase no passo 5.
 
 ## 4. Publicar o web app
@@ -84,7 +85,7 @@ com o fragmento preenchido e ela abre-o uma vez (pode apagar a mensagem
 a seguir):
 
 ```
-https://<a-tua-app>/#sheet=https%3A%2F%2Fscript.google.com%2Fmacros%2Fs%2FXXXX%2Fexec&secret=joaninas-2026-alface
+https://<a-tua-app>/#sheet=https%3A%2F%2Fscript.google.com%2Fmacros%2Fs%2FXXXX%2Fexec&secret=a-tua-secret
 ```
 
 A app guarda a ligação, apaga o fragmento do URL e mostra "Sheet ligada ✓".

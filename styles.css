@@ -367,7 +367,7 @@ ul { list-style: none; }
   align-items: center; justify-content: center; gap: 3px;
   position: relative; min-height: 58px; color: var(--tilefg, var(--ink));
 }
-.tile svg { width: 22px; height: 22px; flex: none; }
+.tile > svg { width: 22px; height: 22px; flex: none; }
 .tile .tl { font-size: 10px; font-weight: 900; line-height: 1.12; text-align: center; overflow-wrap: anywhere; }
 .tile.sel { background: var(--sun) !important; color: var(--ink); transform: rotate(-2deg) scale(1.04); box-shadow: 0 4px 0 var(--ink); z-index: 2; }
 .checkb {
@@ -484,7 +484,7 @@ ul { list-style: none; }
   .grouplabel.q { margin-top: 7px; }
   .grid { gap: 6px; margin-top: 6px; }
   .tile { min-height: 52px; padding: 5px 3px 4px; }
-  .tile svg { width: 20px; height: 20px; }
+  .tile > svg { width: 20px; height: 20px; }
   .descarow { padding-top: 8px; }
   .savewrap { padding-top: 12px; }
   .field { min-height: 42px; }
@@ -509,7 +509,7 @@ ul { list-style: none; }
   .amountsummary .as-val { font-size: 28px; }
   .catcard { padding: 14px 14px 15px; }
   .tile { min-height: 76px; padding: 10px 4px 8px; gap: 5px; }
-  .tile svg { width: 28px; height: 28px; }
+  .tile > svg { width: 28px; height: 28px; }
   .tile .tl { font-size: 11.5px; }
   .grid { gap: 9px; }
   .field { min-height: 50px; }

@@ -27,6 +27,7 @@
     <symbol id="i-viagens" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-6.2-5.5-6.2-10.3a6.2 6.2 0 1 1 12.4 0C18.2 15.5 12 21 12 21z"/><circle cx="12" cy="10.7" r="2.3"/></g></symbol>
     <symbol id="i-outros-queros" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4.2 12.6 9.4 17.8 11 12.6 12.6 11 17.8 9.4 12.6 4.2 11 9.4 9.4z"/><path d="M18.6 15.8l.8 2.2 2.2.8-2.2.8-.8-2.2-.8-2.2-2.2-.8 2.2-.8z"/></g></symbol>
 <symbol id="i-gear" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82V9a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></g></symbol>
+    <symbol id="i-chart" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M5 20v-6M10 20V9M15 20v-9M20 20V5"/></g></symbol>
         <symbol id="i-home" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 11.5 12 4l8 7.5"/><path d="M6.5 9.6V20h11V9.6"/><path d="M10 20v-5h4v5"/></g></symbol>
     <symbol id="i-list" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1.1" fill="currentColor" stroke="none"/><circle cx="4.5" cy="12" r="1.1" fill="currentColor" stroke="none"/><circle cx="4.5" cy="18" r="1.1" fill="currentColor" stroke="none"/></g></symbol>
     <symbol id="i-sheet" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="2.5"/><path d="M4 9.3h16M4 14.7h16M9.3 9.3v10.4M14.7 9.3v10.4"/></g></symbol>
@@ -108,6 +109,75 @@
       </div>
     </section>
 
+    <!-- ============ RESUMO ============ -->
+    <section id="viewResumo" class="view" hidden>
+      <header class="pagehead">
+        <h1>Resumo</h1>
+        <p id="resumoSub">Poupança, limites e categorias</p>
+      </header>
+      <div class="resumo-controls">
+        <div class="seg" role="tablist" aria-label="Ver por mês ou por ano">
+          <button type="button" id="resumoModeMonth" class="on" role="tab" aria-selected="true">Mês</button>
+          <button type="button" id="resumoModeYear" role="tab" aria-selected="false">Ano</button>
+        </div>
+        <div class="resumo-nav">
+          <button type="button" id="resumoPrev" class="close" aria-label="Mês anterior"><svg aria-hidden="true"><use href="#i-chev-l"/></svg></button>
+          <button type="button" id="resumoPeriodLabel" class="monthpill" aria-label="Escolher mês"><span id="resumoPeriodText">Dezembro</span><svg aria-hidden="true"><use href="#i-chev"/></svg></button>
+          <button type="button" id="resumoNext" class="close" aria-label="Mês seguinte"><svg aria-hidden="true"><use href="#i-chev-r"/></svg></button>
+        </div>
+      </div>
+      <p class="resumo-notice" id="resumoUpdateNotice" hidden></p>
+      <section class="summary poupcard" aria-label="Poupança">
+        <div class="sumtop">
+          <span class="kick" id="poupKick">Poupança possível</span>
+          <span class="ganhos" id="poupBig">0,00 €</span>
+        </div>
+        <p class="poupsub" id="poupPctLine"></p>
+        <div class="track poup-t" id="poupTrack"><i id="poupBar"></i></div>
+        <p class="poupmeta" id="poupMetaLine"></p>
+        <p class="poupmeta soft" id="poupGanhosLine"></p>
+      </section>
+      <div id="resumoMonthBody">
+        <section class="resumecard" id="cardTenhos">
+          <div class="rc-head"><span class="rc-title">Tenhos</span><span class="rc-val" id="rTenhosVal">0,00 €</span></div>
+          <div class="track"><i id="rTenhosBar"></i></div>
+          <p class="rc-line" id="rTenhosLine"></p>
+        </section>
+        <section class="resumecard" id="cardQueros">
+          <div class="rc-head"><span class="rc-title">Queros</span><span class="rc-val" id="rQuerosVal">0,00 €</span></div>
+          <div class="track"><i id="rQuerosBar" class="qbar"></i></div>
+          <p class="rc-line" id="rQuerosLine"></p>
+        </section>
+        <div class="sechead"><h2>Em que gastei</h2><span class="rc-note" id="rCatMonth"></span></div>
+        <div class="ledgerwrap"><ul id="resumoCats" class="ledger"></ul></div>
+      </div>
+      <div id="resumoYearBody" hidden>
+        <section class="resumecard">
+          <div class="rc-head"><span class="rc-title">Ganhos por mês</span><span class="rc-val" id="rYearGanhos">0,00 €</span></div>
+          <div class="yearchart" id="yearChart" aria-label="Ganhos de cada mês"></div>
+          <p class="rc-line" id="rYearAvgLine"></p>
+        </section>
+        <section class="resumecard">
+          <div class="rc-head"><span class="rc-title">Tenhos no ano</span><span class="rc-val" id="rYearTenhosVal">0,00 €</span></div>
+          <p class="rc-line" id="rYearTenhosLine"></p>
+        </section>
+        <section class="resumecard">
+          <div class="rc-head"><span class="rc-title">Queros no ano</span><span class="rc-val" id="rYearQuerosVal">0,00 €</span></div>
+          <p class="rc-line" id="rYearQuerosLine"></p>
+        </section>
+        <div class="sechead"><h2>Categorias no ano</h2></div>
+        <div class="ledgerwrap"><ul id="resumoCatsYear" class="ledger"></ul></div>
+      </div>
+      <section class="resumecard emergency" id="cardEmergency">
+        <div class="kick">Fundo de emergência</div>
+        <div class="rc-row"><span>Objetivo (6 meses de Tenhos)</span><b id="emObjetivo">—</b></div>
+        <div class="rc-row"><span>Já guardado</span><b id="emGuardado">—</b></div>
+        <div class="rc-row"><span>Falta</span><b id="emFalta">—</b></div>
+        <p class="rc-line" id="emNote"></p>
+      </section>
+      <p class="resumo-source" id="resumoSource"></p>
+    </section>
+
     <!-- ============ SHEET / AJUSTES ============ -->
     <section id="sheetScreen" class="view" hidden>
       <header class="pagehead">
@@ -142,8 +212,10 @@
   <!-- ============ TAB BAR ============ -->
   <nav class="tabbar" aria-label="Ecrãs">
     <button type="button" class="tab on" id="tabHome"><svg aria-hidden="true"><use href="#i-home"/></svg>Início</button>
+    <button type="button" class="tab" id="tabResumo"><svg aria-hidden="true"><use href="#i-chart"/></svg>Resumo</button>
     <button type="button" class="tab center" id="tabAdd"><span class="cplus"><svg aria-hidden="true"><use href="#i-plus"/></svg></span>Adicionar</button>
     <button type="button" class="tab" id="tabHistory"><svg aria-hidden="true"><use href="#i-list"/></svg>Histórico</button>
+    <button type="button" class="tab" id="tabSettings"><svg aria-hidden="true"><use href="#i-gear"/></svg>Ajustes</button>
   </nav>
 
   <!-- ============ FOLHA DE ADICIONAR ============ -->

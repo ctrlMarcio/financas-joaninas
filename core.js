@@ -718,6 +718,212 @@
     };
   }
 
+  // ---------- resumo do ano: ecrã Resumo ----------
+  //
+  // Ligada: lê o ano inteiro já calculado pelo Resumo (12 meses,
+  // totais do ano, categorias, fundo de emergência) e soma-lhe
+  // apenas os registos ainda não confirmados na Sheet — pelo mês
+  // e pela categoria, sem contar duas vezes os já sincronizados.
+  // Sem ligação/cache: os mesmos campos calculados só dos
+  // registos do telemóvel (limites e fundo guardado ficam a null).
+
+  var RESUMO_KEY = "joaninas.yearResumo.v1";
+
+  function loadResumoCache() {
+    var c = load(RESUMO_KEY, null);
+    return c && typeof c === "object" && c.data ? c : null;
+  }
+
+  function fetchResumo() {
+    var ep = endpoint();
+    if (!ep) return Promise.resolve({ ok: false, error: "Sem ligação." });
+    var sep = ep.indexOf("?") === -1 ? "?" : "&";
+    var url = ep + sep + "action=resumo&secret=" + encodeURIComponent(sharedSecret());
+    return fetchWithTimeout(url, { method: "GET", redirect: "follow" }, 12000)
+      .then(readJson)
+      .then(function (data) {
+        if (data && data.ok === true && Array.isArray(data.months)) {
+          save(RESUMO_KEY, { data: data, fetchedAt: Date.now() });
+          if (data.pcts) save(PCTS_KEY, data.pcts);
+          if (data.year) setSheetYear(data.year);
+          notify();
+          return { ok: true, data: data };
+        }
+        // Script antigo publicado: responde ao action desconhecido
+        // como um ping — falta a lista de meses. Mensagem clara.
+        if (data && data.ok === true) {
+          return { ok: false, needsUpdate: true,
+            error: "A tua Sheet respondeu, mas o script publicado é antigo e não sabe ler o Resumo. Atualiza o script (passo 5 do guia) e volta a publicar." };
+        }
+        return { ok: false, error: mapServerError(data && data.error, "expense") };
+      })
+      .catch(function (err) {
+        return { ok: false, error: messageForFailure(err, "expense") };
+      });
+  }
+
+  function emptyMonths() {
+    var out = [];
+    for (var m = 0; m < 12; m++) {
+      out.push({ month: m + 1, ganhos: 0, incomeKnown: false, tenhosLimite: null,
+        tenhosGasto: 0, tenhosSobra: null, querosLimite: null, querosGasto: 0,
+        querosSobra: null, poupObjetivo: null, poupancasPossivel: null, pctPoupada: null });
+    }
+    return out;
+  }
+
+  function getYearResumo(year) {
+    year = parseInt(year, 10) || currentYear();
+    var pcts = loadPcts();
+    var cache = loadResumoCache();
+    var sheetData = (endpoint() && cache && parseInt(cache.data.year, 10) === year)
+      ? cache.data : null;
+
+    // Pendentes por mês (e categoria), com a mesma regra do Início.
+    var pend = [];
+    for (var i = 0; i < 12; i++) pend.push({ ganhos: 0, tenhos: 0, queros: 0, count: 0, byCat: {} });
+    entries.forEach(function (e) {
+      var p = String(e.date || "").split("-");
+      if (parseInt(p[0], 10) !== year) return;
+      var mi = parseInt(p[1], 10) - 1;
+      if (mi < 0 || mi > 11) return;
+      if (e.sync !== "synced" && eligible(e)) {
+        pend[mi].count++;
+        if (isIncome(e)) pend[mi].ganhos += e.amount;
+        else {
+          if (e.box === "TENHOS") pend[mi].tenhos += e.amount;
+          else if (e.box === "QUEROS") pend[mi].queros += e.amount;
+          if (e.category) pend[mi].byCat[e.category] = (pend[mi].byCat[e.category] || 0) + e.amount;
+        }
+      }
+    });
+    var pendingCount = pend.reduce(function (a, p) { return a + p.count; }, 0);
+
+    if (sheetData) {
+      if (sheetData.pcts) pcts = sheetData.pcts;
+      var months = (sheetData.months || []).map(function (sm, idx) {
+        var ganhos = numOrNull(sm.ganhos);
+        var mergedGanhos = (ganhos === null ? 0 : ganhos) + pend[idx].ganhos;
+        var tenhosLimite = numOrNull(sm.tenhosLimite);
+        var querosLimite = numOrNull(sm.querosLimite);
+        var poupObj = numOrNull(sm.poupObjetivo);
+        if (tenhosLimite === null && ganhos !== null && pcts && numOrNull(pcts.tenhos) !== null)
+          tenhosLimite = mergedGanhos * pcts.tenhos;
+        if (querosLimite === null && ganhos !== null && pcts && numOrNull(pcts.queros) !== null)
+          querosLimite = mergedGanhos * pcts.queros;
+        if (poupObj === null && ganhos !== null && pcts && numOrNull(pcts.poupancas) !== null)
+          poupObj = mergedGanhos * pcts.poupancas;
+        var tenhosGasto = (numOrNull(sm.tenhosGasto) || 0) + pend[idx].tenhos;
+        var querosGasto = (numOrNull(sm.querosGasto) || 0) + pend[idx].queros;
+        var poup = numOrNull(sm.poupancasPossivel);
+        var mergedPoup = poup === null ? null
+          : poup + pend[idx].ganhos - pend[idx].tenhos - pend[idx].queros;
+        return {
+          month: idx + 1,
+          ganhos: mergedGanhos,
+          incomeKnown: ganhos !== null || pend[idx].ganhos > 0,
+          tenhosLimite: tenhosLimite, tenhosGasto: tenhosGasto,
+          tenhosSobra: tenhosLimite === null ? null : tenhosLimite - tenhosGasto,
+          querosLimite: querosLimite, querosGasto: querosGasto,
+          querosSobra: querosLimite === null ? null : querosLimite - querosGasto,
+          poupObjetivo: poupObj,
+          poupancasPossivel: mergedPoup,
+          pctPoupada: (mergedPoup !== null && mergedGanhos > 0)
+            ? mergedPoup / mergedGanhos : numOrNull(sm.pctPoupada),
+        };
+      });
+      var t = sheetData.totals || {};
+      var totals = {
+        ganhos: (numOrNull(t.ganhos) || 0) + pend.reduce(function (a, p) { return a + p.ganhos; }, 0),
+        tenhosLimite: numOrNull(t.tenhosLimite), tenhosGasto: (numOrNull(t.tenhosGasto) || 0) + pend.reduce(function (a, p) { return a + p.tenhos; }, 0),
+        querosLimite: numOrNull(t.querosLimite), querosGasto: (numOrNull(t.querosGasto) || 0) + pend.reduce(function (a, p) { return a + p.queros; }, 0),
+        poupObjetivo: numOrNull(t.poupObjetivo),
+        poupancasPossivel: numOrNull(t.poupancasPossivel),
+      };
+      totals.tenhosSobra = totals.tenhosLimite === null ? null : totals.tenhosLimite - totals.tenhosGasto;
+      totals.querosSobra = totals.querosLimite === null ? null : totals.querosLimite - totals.querosGasto;
+      totals.poupancasPossivel = totals.poupancasPossivel === null ? null
+        : totals.poupancasPossivel + pend.reduce(function (a, p) { return a + p.ganhos - p.tenhos - p.queros; }, 0);
+      totals.pctPoupada = (totals.poupancasPossivel !== null && totals.ganhos > 0)
+        ? totals.poupancasPossivel / totals.ganhos : numOrNull(t.pctPoupada);
+      var categories = (sheetData.categories || []).map(function (c, ci) {
+        var vals = c.months.map(function (v, mi) {
+          return (numOrNull(v) || 0) + (pend[mi].byCat[c.name] || 0);
+        });
+        return { name: c.name, box: c.box || boxOf(c.name), months: vals,
+          total: vals.reduce(function (a, v) { return a + v; }, 0) };
+      });
+      return { source: "sheet", year: year, pcts: pcts, months: months, totals: totals,
+        categories: categories, emergency: sheetData.emergency || {},
+        pendingCount: pendingCount, fetchedAt: cache.fetchedAt || null };
+    }
+
+    // Só telemóvel: todos os campos saem dos registos guardados.
+    var pMonths = emptyMonths();
+    var pCats = CATEGORIES.map(function (c) {
+      return { name: c.name, box: c.box, months: [0,0,0,0,0,0,0,0,0,0,0,0], total: 0 };
+    });
+    var catIndex = {};
+    pCats.forEach(function (c, i) { catIndex[c.name] = i; });
+    var incomeMonths = {};
+    entries.forEach(function (e) {
+      var p = String(e.date || "").split("-");
+      if (parseInt(p[0], 10) !== year) return;
+      var mi = parseInt(p[1], 10) - 1;
+      if (mi < 0 || mi > 11) return;
+      if (isIncome(e)) { pMonths[mi].ganhos += e.amount; incomeMonths[mi] = true; }
+      else {
+        if (e.box === "TENHOS") pMonths[mi].tenhosGasto += e.amount;
+        else if (e.box === "QUEROS") pMonths[mi].querosGasto += e.amount;
+        var ci = catIndex[e.category];
+        if (ci !== undefined) { pCats[ci].months[mi] += e.amount; pCats[ci].total += e.amount; }
+      }
+    });
+    pMonths.forEach(function (mo, idx) {
+      mo.incomeKnown = !!incomeMonths[idx];
+      if (mo.incomeKnown && pcts) {
+        if (numOrNull(pcts.tenhos) !== null) mo.tenhosLimite = mo.ganhos * pcts.tenhos;
+        if (numOrNull(pcts.queros) !== null) mo.querosLimite = mo.ganhos * pcts.queros;
+        if (numOrNull(pcts.poupancas) !== null) mo.poupObjetivo = mo.ganhos * pcts.poupancas;
+      }
+      mo.tenhosSobra = mo.tenhosLimite === null ? null : mo.tenhosLimite - mo.tenhosGasto;
+      mo.querosSobra = mo.querosLimite === null ? null : mo.querosLimite - mo.querosGasto;
+      mo.poupancasPossivel = mo.incomeKnown ? mo.ganhos - mo.tenhosGasto - mo.querosGasto : null;
+      mo.pctPoupada = (mo.poupancasPossivel !== null && mo.ganhos > 0)
+        ? mo.poupancasPossivel / mo.ganhos : null;
+    });
+    var pTotals = { ganhos: 0, tenhosLimite: null, tenhosGasto: 0, tenhosSobra: null,
+      querosLimite: null, querosGasto: 0, querosSobra: null, poupObjetivo: null,
+      poupancasPossivel: null, pctPoupada: null };
+    var knownCount = 0;
+    pMonths.forEach(function (mo) {
+      pTotals.ganhos += mo.ganhos;
+      pTotals.tenhosGasto += mo.tenhosGasto;
+      pTotals.querosGasto += mo.querosGasto;
+      if (mo.incomeKnown) {
+        knownCount++;
+        if (mo.tenhosLimite !== null) pTotals.tenhosLimite = (pTotals.tenhosLimite || 0) + mo.tenhosLimite;
+        if (mo.querosLimite !== null) pTotals.querosLimite = (pTotals.querosLimite || 0) + mo.querosLimite;
+        if (mo.poupObjetivo !== null) pTotals.poupObjetivo = (pTotals.poupObjetivo || 0) + mo.poupObjetivo;
+      }
+    });
+    pTotals.tenhosSobra = pTotals.tenhosLimite === null ? null : pTotals.tenhosLimite - pTotals.tenhosGasto;
+    pTotals.querosSobra = pTotals.querosLimite === null ? null : pTotals.querosLimite - pTotals.querosGasto;
+    pTotals.poupancasPossivel = knownCount > 0 ? pTotals.ganhos - pTotals.tenhosGasto - pTotals.querosGasto : null;
+    pTotals.pctPoupada = (pTotals.poupancasPossivel !== null && pTotals.ganhos > 0)
+      ? pTotals.poupancasPossivel / pTotals.ganhos : null;
+    var tenhosPos = pMonths.map(function (mo) { return mo.tenhosGasto; })
+      .filter(function (v) { return v > 0; });
+    var objetivo = tenhosPos.length
+      ? 6 * tenhosPos.reduce(function (a, v) { return a + v; }, 0) / tenhosPos.length : null;
+    return { source: "phone", year: year, pcts: pcts, months: pMonths, totals: pTotals,
+      categories: pCats,
+      emergency: { objetivo: objetivo, guardado: null, falta: null },
+      pendingCount: pendingCount, fetchedAt: null };
+  }
+
+  function currentYear() { return todayParts().y; }
+
   // ---------- última seleção (só ajuda de ecrã) ----------
 
   function loadLastSelection() { return load(LAST_KEY, {}); }
@@ -756,6 +962,8 @@
     getMonthOverview: getMonthOverview,
     refreshMonth: refreshMonth,
     fetchSummary: fetchSummary,
+    fetchResumo: fetchResumo,
+    getYearResumo: getYearResumo,
     syncEntry: syncEntry,
     flushAll: flushAll,
     removeEntry: removeEntry,

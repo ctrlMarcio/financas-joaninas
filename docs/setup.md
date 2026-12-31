@@ -159,10 +159,14 @@ Resumo, para os ganhos entrarem nos GANHOS de cada mês.
   categoria, a descrição (opcional), a data e **Guardar**.
   Toca no montante no passo 2 para voltar atrás e corrigir o valor.
   Para um ganho, muda para o modo **Ganho** no topo da folha.
-- Separadores em baixo: **Início** (mês e movimentos do mês) e
-  **Histórico** (todos os registos; é aqui que se apaga, com
-  **Anular** para voltar atrás). A engrenagem no topo do Início
-  abre o ecrã **A tua Sheet** (ligação e definições).
+- Separadores em baixo: **Início** (mês e movimentos do mês),
+  **Resumo** (poupança possível face ao objetivo, Tenhos e
+  Queros contra os limites, gasto por categoria e fundos — por
+  mês ou por ano; com a Sheet ligada, são os valores calculados
+  pelo Resumo dela, incluindo os escritos à mão) e **Histórico**
+  (todos os registos; é aqui que se apaga, com **Anular** para
+  voltar atrás). A engrenagem no topo do Início e o separador
+  **Ajustes** abrem o ecrã **A tua Sheet** (ligação e definições).
 - Sem rede, a app guarda tudo no telemóvel e sincroniza quando a
   rede voltar.
 - Se guardares um registo com um ano diferente do da Definições
@@ -177,6 +181,7 @@ Resumo, para os ganhos entrarem nos GANHOS de cada mês.
 | "respondeu com um erro" / erro ao testar | O endereço não é o do web app publicado, ou falta `/exec`, ou a publicação não está **Anyone/Me**. Volta ao passo 5. |
 | "Não consegui chegar à tua Sheet" | Rede fraca/sem rede, ou o endereço está mal colado (sem espaços). Toca em **Tentar outra vez**. |
 | Fica "a aguardar sincronização" | Vê a mensagem por baixo do cartão do mês no Início — diz a razão em linguagem simples. Nada fica marcado como sincronizado à falsa fé. |
+| No Resumo: "o script publicado é antigo" | O web app publicado está com uma versão anterior do código. Cola o `appsscript/Code.gs` atual no editor e faz **Deploy → Manage deployments → Edit → New version** (passo 5). Até lá, o Resumo mostra os valores só dos registos do telemóvel. |
 | Ganhos do Resumo não sobem | As células da linha 5 do Resumo têm valores escritos à mão (passo 4): apaga o valor nessas células e corre `ligarResumoAosGanhos()` outra vez. Seguido de **Deploy → New version** só se alterares o código. |
 
 ## Segurança, em curto
@@ -211,6 +216,11 @@ Resumo, para os ganhos entrarem nos GANHOS de cada mês.
   apenas o que ainda não foi confirmado na Sheet. Sem ligação,
   usa os registos do telemóvel e esconde limites/sobra quando os
   ganhos são desconhecidos.
+- Lê também o ano inteiro do Resumo para o ecrã **Resumo** da app
+  (`action=resumo`, só leitura): os 12 meses, os totais do ano
+  (coluna N), as categorias de "EM QUE GASTEI" e o fundo de
+  emergência (objetivo, já guardado, falta) — sempre os valores
+  já calculados pelas fórmulas da Sheet, nunca recalculados.
 - Nunca apaga linhas nem mexe em fórmulas existentes, e nunca
   escreve depois da linha 1000 (o script recusa em vez de pôr
   linhas invisíveis nos totais).

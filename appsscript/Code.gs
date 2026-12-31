@@ -119,6 +119,81 @@ function handleSummary(ss, params) {
 }
 
 /**
+ * Ano inteiro lido do Resumo e das Definições (só leitura):
+ * GET ?action=resumo&secret=...
+ * Devolve, já calculados pelas fórmulas da Sheet: os 12 meses
+ * (GANHOS, limites/gastos/sobras de TENHOS e QUEROS, objetivo e
+ * poupança possível, % poupada), os totais da coluna N (Ano), as
+ * 12 categorias de "EM QUE GASTEI" (valores do mês e total do ano)
+ * e o fundo de emergência (objetivo, já guardado, falta).
+ * Como lê do Resumo, conta também o que ela escreveu à mão.
+ * Exige sempre a secret certa.
+ */
+function handleResumo(ss, params) {
+  var secret = getSecret();
+  if (!secret || String(params.secret || "") !== secret) {
+    return fail("bad_secret");
+  }
+  var resumo = ss.getSheetByName(RESUMO_SHEET);
+  var defs = ss.getSheetByName(DEFINICOES_SHEET);
+  if (!resumo || !defs) return fail("sheet_not_found");
+
+  function rv(row, col) { return numOrNull(resumo.getRange(row, col).getValue()); }
+  function pct(row) { return numOrNull(defs.getRange(row, 2).getValue()); }
+
+  var monthRows = [
+    ["ganhos", 5], ["tenhosLimite", 7], ["tenhosGasto", 8], ["tenhosSobra", 9],
+    ["querosLimite", 11], ["querosGasto", 12], ["querosSobra", 13],
+    ["poupObjetivo", 15], ["poupancasPossivel", 16], ["pctPoupada", 17],
+  ];
+  var months = [];
+  for (var m = 1; m <= 12; m++) {
+    var entry = { month: m };
+    var col = m + 1; // B=2 (janeiro) .. M=13 (dezembro)
+    monthRows.forEach(function (pair) { entry[pair[0]] = rv(pair[1], col); });
+    months.push(entry);
+  }
+  var totals = {};
+  monthRows.forEach(function (pair) { totals[pair[0]] = rv(pair[1], 14); }); // N = Ano
+
+  // Categorias: nomes de Resumo!A20:A31, caixa de Definições!B9:B20
+  // (emparelhadas pelo nome; se não casar, pela mesma posição).
+  var defCats = defs.getRange("A9:B20").getValues();
+  var boxByName = {};
+  defCats.forEach(function (row) {
+    var n = String(row[0] || "").trim();
+    if (n) boxByName[n] = String(row[1] || "").trim() || null;
+  });
+  var categories = [];
+  for (var i = 0; i < 12; i++) {
+    var rowNum = 20 + i;
+    var name = String(resumo.getRange(rowNum, 1).getValue() || "").trim();
+    var vals = [];
+    for (var c = 1; c <= 12; c++) vals.push(rv(rowNum, c + 1));
+    categories.push({
+      name: name,
+      box: boxByName[name] || (defCats[i] ? (String(defCats[i][1] || "").trim() || null) : null),
+      months: vals,
+      total: rv(rowNum, 14),
+    });
+  }
+
+  return json({
+    ok: true,
+    year: readSheetYear(ss),
+    pcts: { tenhos: pct(2), queros: pct(3), poupancas: pct(4) },
+    months: months,
+    totals: totals,
+    categories: categories,
+    emergency: {
+      objetivo: rv(34, 2),
+      guardado: rv(35, 2),
+      falta: rv(36, 2),
+    },
+  });
+}
+
+/**
  * Teste de ligação (só leitura — nunca escreve nada na Sheet):
  * GET ?action=ping&secret=... confirma endereço + palavra-passe e
  * devolve o ano. Sem secret no pedido, responde só serviço/ano
@@ -130,6 +205,9 @@ function doGet(e) {
   var params = (e && e.parameter) || {};
   if (params.action === "summary") {
     return handleSummary(ss, params);
+  }
+  if (params.action === "resumo") {
+    return handleResumo(ss, params);
   }
   var secret = getSecret();
   if (secret && "secret" in params && String(params.secret || "") !== secret) {

@@ -67,6 +67,46 @@
     viewHome: document.getElementById("viewHome"),
     viewHistory: document.getElementById("viewHistory"),
     viewSheet: document.getElementById("sheetScreen"),
+    viewResumo: document.getElementById("viewResumo"),
+    tabResumo: document.getElementById("tabResumo"),
+    tabSettings: document.getElementById("tabSettings"),
+    resumoSub: document.getElementById("resumoSub"),
+    resumoModeMonth: document.getElementById("resumoModeMonth"),
+    resumoModeYear: document.getElementById("resumoModeYear"),
+    resumoPrev: document.getElementById("resumoPrev"),
+    resumoNext: document.getElementById("resumoNext"),
+    resumoPeriodText: document.getElementById("resumoPeriodText"),
+    resumoUpdateNotice: document.getElementById("resumoUpdateNotice"),
+    poupKick: document.getElementById("poupKick"),
+    poupBig: document.getElementById("poupBig"),
+    poupPctLine: document.getElementById("poupPctLine"),
+    poupTrack: document.getElementById("poupTrack"),
+    poupBar: document.getElementById("poupBar"),
+    poupMetaLine: document.getElementById("poupMetaLine"),
+    poupGanhosLine: document.getElementById("poupGanhosLine"),
+    resumoMonthBody: document.getElementById("resumoMonthBody"),
+    resumoYearBody: document.getElementById("resumoYearBody"),
+    rTenhosVal: document.getElementById("rTenhosVal"),
+    rTenhosBar: document.getElementById("rTenhosBar"),
+    rTenhosLine: document.getElementById("rTenhosLine"),
+    rQuerosVal: document.getElementById("rQuerosVal"),
+    rQuerosBar: document.getElementById("rQuerosBar"),
+    rQuerosLine: document.getElementById("rQuerosLine"),
+    rCatMonth: document.getElementById("rCatMonth"),
+    resumoCats: document.getElementById("resumoCats"),
+    rYearGanhos: document.getElementById("rYearGanhos"),
+    yearChart: document.getElementById("yearChart"),
+    rYearAvgLine: document.getElementById("rYearAvgLine"),
+    rYearTenhosVal: document.getElementById("rYearTenhosVal"),
+    rYearTenhosLine: document.getElementById("rYearTenhosLine"),
+    rYearQuerosVal: document.getElementById("rYearQuerosVal"),
+    rYearQuerosLine: document.getElementById("rYearQuerosLine"),
+    resumoCatsYear: document.getElementById("resumoCatsYear"),
+    emObjetivo: document.getElementById("emObjetivo"),
+    emGuardado: document.getElementById("emGuardado"),
+    emFalta: document.getElementById("emFalta"),
+    emNote: document.getElementById("emNote"),
+    resumoSource: document.getElementById("resumoSource"),
     tabHome: document.getElementById("tabHome"),
     tabHistory: document.getElementById("tabHistory"),
     tabAdd: document.getElementById("tabAdd"),
@@ -154,6 +194,12 @@
     toastUndoFn: null,
     viewMonthKey: CORE.currentMonthKey(),
     pickerYear: Number(CORE.currentMonthKey().slice(0, 4)),
+    pickerTarget: "home",
+    resumoYear: CORE.getSheetYear() || Number(CORE.currentMonthKey().slice(0, 4)),
+    resumoMonth: Number(CORE.currentMonthKey().slice(5, 7)),
+    resumoMode: "month",
+    resumoTouched: false,
+    resumoNeedsUpdate: null,
   };
 
   function loadHintDismissed() {
@@ -217,10 +263,12 @@
 
   var views = {
     home: els.viewHome,
+    resumo: els.viewResumo,
     history: els.viewHistory,
     sheet: els.viewSheet,
   };
-  var tabByView = { home: els.tabHome, history: els.tabHistory };
+  var tabByView = { home: els.tabHome, resumo: els.tabResumo,
+    history: els.tabHistory, sheet: els.tabSettings };
   function showView(name) {
     Object.keys(views).forEach(function (key) {
       views[key].hidden = key !== name;
@@ -228,11 +276,14 @@
     });
     window.scrollTo(0, 0);
     if (name === "home") CORE.refreshMonth(state.viewMonthKey);
+    if (name === "resumo") refreshResumo();
     renderDynamic();
   }
 
   els.tabHome.addEventListener("click", function () { showView("home"); });
+  els.tabResumo.addEventListener("click", function () { showView("resumo"); });
   els.tabHistory.addEventListener("click", function () { showView("history"); });
+  els.tabSettings.addEventListener("click", function () { showView("sheet"); });
   els.openSettings.addEventListener("click", function () { showView("sheet"); });
   els.tabAdd.addEventListener("click", function () {
     setMode("expense");
@@ -276,6 +327,14 @@
       btn.textContent = cap(name);
       if (key === state.viewMonthKey) btn.className = "sel";
       btn.addEventListener("click", function () {
+        if (state.pickerTarget === "resumo") {
+          state.resumoYear = state.pickerYear;
+          state.resumoMonth = idx + 1;
+          state.resumoTouched = true;
+          els.monthOverlay.hidden = true;
+          renderResumo();
+          return;
+        }
         state.viewMonthKey = key;
         els.monthOverlay.hidden = true;
         CORE.refreshMonth(key);
@@ -285,6 +344,7 @@
     });
   }
   els.monthBtn.addEventListener("click", function () {
+    state.pickerTarget = "home";
     state.pickerYear = Number(state.viewMonthKey.slice(0, 4));
     renderMonthGrid();
     els.monthOverlay.hidden = false;
@@ -655,7 +715,233 @@
     }
   }
 
+  // ---------- ecrã Resumo ----------
+  //
+  // Ligada: valores lidos do Resumo da Sheet (já calculados pelas
+  // fórmulas dela), mais os registos por sincronizar. Sem ligação:
+  // os registos do telemóvel, com a nota do que a Sheet acrescenta.
+
+  function rMoney(v) { return fmtNum(v) + " €"; }
+  function rPct(frac) { return Math.round(frac * 100) + "%"; }
+
+  function boxLine(gasto, limite, sobra, incomeKnown) {
+    if (limite === null || limite === undefined) {
+      return incomeKnown ? "limite: —" : "sem ganho registado neste período";
+    }
+    return "limite " + rMoney(limite) + " · sobra " + rMoney(sobra);
+  }
+
+  function catRowRes(cat, value) {
+    var li = document.createElement("li");
+    li.className = "lrow catrow" + (value > 0 ? "" : " zero");
+    var sq = document.createElement("div");
+    sq.className = "sq";
+    sq.setAttribute("aria-hidden", "true");
+    var style = catStyle(cat.name);
+    sq.style.background = style.bg;
+    sq.style.color = style.fg;
+    sq.appendChild(svgUse(catIcon(cat.name)));
+    var main = document.createElement("div");
+    main.className = "meta";
+    var title = document.createElement("div");
+    title.className = "t1";
+    title.textContent = cat.name;
+    main.appendChild(title);
+    var right = document.createElement("div");
+    right.className = "right";
+    var amt = document.createElement("div");
+    amt.className = "amt";
+    amt.innerHTML = "−" + fmtNum(value) + " <small>€</small>";
+    right.appendChild(amt);
+    if (cat.box) {
+      var cx = document.createElement("div");
+      cx.className = "cx" + (cat.box === "QUEROS" ? " q" : "");
+      cx.textContent = boxTitle(cat.box);
+      right.appendChild(cx);
+    }
+    li.appendChild(sq); li.appendChild(main); li.appendChild(right);
+    return li;
+  }
+
+  function fillCats(ul, cats, values) {
+    ul.innerHTML = "";
+    var pairs = cats.map(function (c, i) { return { c: c, v: values[i] || 0 }; });
+    pairs.sort(function (a, b) { return b.v - a.v; });
+    pairs.forEach(function (pr) { ul.appendChild(catRowRes(pr.c, pr.v)); });
+  }
+
+  function renderResumo() {
+    var data = CORE.getYearResumo(state.resumoYear);
+    var monthMode = state.resumoMode === "month";
+    els.resumoModeMonth.classList.toggle("on", monthMode);
+    els.resumoModeYear.classList.toggle("on", !monthMode);
+    els.resumoModeMonth.setAttribute("aria-selected", monthMode ? "true" : "false");
+    els.resumoModeYear.setAttribute("aria-selected", monthMode ? "false" : "true");
+    els.resumoMonthBody.hidden = !monthMode;
+    els.resumoYearBody.hidden = monthMode;
+    if (state.resumoNeedsUpdate) {
+      els.resumoUpdateNotice.hidden = false;
+      els.resumoUpdateNotice.textContent = state.resumoNeedsUpdate;
+    } else {
+      els.resumoUpdateNotice.hidden = true;
+    }
+
+    var mo = data.months[state.resumoMonth - 1];
+    var totals = data.totals;
+    var head = monthMode ? mo : totals;
+    var label = monthMode
+      ? cap(MONTHS_LONG[state.resumoMonth - 1]) + " " + state.resumoYear
+      : String(state.resumoYear);
+    els.resumoPeriodText.textContent = label;
+    els.resumoSub.textContent = data.source === "sheet"
+      ? "Valores da tua Sheet · " + state.resumoYear
+      : "Valores deste telemóvel · " + state.resumoYear;
+
+    // Cartão principal: poupança possível face ao objetivo.
+    var poup = head.poupancasPossivel;
+    var ganhos = head.ganhos || 0;
+    var incomeKnown = monthMode ? mo.incomeKnown : (totals.poupancasPossivel !== null && totals.poupancasPossivel !== undefined);
+    els.poupBig.textContent = (poup === null || poup === undefined) ? "—" : rMoney(poup);
+    if (poup !== null && poup !== undefined && ganhos > 0) {
+      els.poupPctLine.textContent = rPct(poup / ganhos) + " do ganho";
+    } else if (!incomeKnown) {
+      els.poupPctLine.textContent = "sem ganho registado neste período";
+    } else {
+      els.poupPctLine.textContent = "sem ganho neste período";
+    }
+    var objetivo = head.poupObjetivo;
+    if ((objetivo === null || objetivo === undefined) && incomeKnown && data.pcts &&
+        data.pcts.poupancas !== null && data.pcts.poupancas !== undefined && ganhos > 0) {
+      objetivo = ganhos * data.pcts.poupancas;
+    }
+    els.poupTrack.hidden = !(objetivo !== null && objetivo !== undefined && objetivo > 0);
+    els.poupBar.style.width = (objetivo > 0 ? Math.max(0, Math.min(100, (poup || 0) / objetivo * 100)) : 0) + "%";
+    if (objetivo === null || objetivo === undefined) {
+      els.poupMetaLine.textContent = data.source === "sheet"
+        ? "objetivo de poupança: —" : "liga a tua Sheet para veres o objetivo de poupança";
+    } else if (poup === null || poup === undefined) {
+      els.poupMetaLine.textContent = "objetivo de poupança: " + rMoney(objetivo);
+    } else {
+      var diff = poup - objetivo;
+      els.poupMetaLine.textContent = "objetivo " + rMoney(objetivo) + " · " +
+        (diff >= 0 ? "acima do objetivo em " + rMoney(diff) : "abaixo do objetivo em " + rMoney(-diff));
+    }
+    els.poupGanhosLine.textContent = "ganho " + rMoney(ganhos) +
+      " · Tenhos " + rMoney(head.tenhosGasto || 0) + " · Queros " + rMoney(head.querosGasto || 0);
+
+    if (monthMode) {
+      els.rCatMonth.textContent = cap(MONTHS_LONG[state.resumoMonth - 1]);
+      els.rTenhosVal.textContent = rMoney(mo.tenhosGasto || 0);
+      els.rQuerosVal.textContent = rMoney(mo.querosGasto || 0);
+      els.rTenhosBar.parentNode.hidden = mo.tenhosLimite === null;
+      els.rQuerosBar.parentNode.hidden = mo.querosLimite === null;
+      els.rTenhosBar.style.width = barPct(mo.tenhosGasto, mo.tenhosLimite) + "%";
+      els.rQuerosBar.style.width = barPct(mo.querosGasto, mo.querosLimite) + "%";
+      els.rTenhosLine.textContent = boxLine(mo.tenhosGasto, mo.tenhosLimite, mo.tenhosSobra, mo.incomeKnown);
+      els.rQuerosLine.textContent = boxLine(mo.querosGasto, mo.querosLimite, mo.querosSobra, mo.incomeKnown);
+      fillCats(els.resumoCats, data.categories,
+        data.categories.map(function (c) { return c.months[state.resumoMonth - 1] || 0; }));
+    } else {
+      els.rYearGanhos.textContent = rMoney(totals.ganhos || 0);
+      els.rYearAvgLine.textContent = "média por mês: ganhos " + rMoney((totals.ganhos || 0) / 12) +
+        (totals.poupancasPossivel !== null ? " · poupança " + rMoney(totals.poupancasPossivel / 12) : "");
+      var maxG = 0;
+      data.months.forEach(function (m) { if ((m.ganhos || 0) > maxG) maxG = m.ganhos; });
+      els.yearChart.innerHTML = "";
+      data.months.forEach(function (m, idx) {
+        var col = document.createElement("button");
+        col.type = "button";
+        col.className = "ycol";
+        col.setAttribute("aria-label", cap(MONTHS_LONG[idx]) + ": ganho " + rMoney(m.ganhos || 0));
+        var h = maxG > 0 ? Math.round(((m.ganhos || 0) / maxG) * 100) : 0;
+        var bar = document.createElement("span");
+        bar.className = "ybar";
+        bar.style.height = Math.max(h, m.ganhos > 0 ? 4 : 0) + "%";
+        if (m.poupancasPossivel !== null && m.poupancasPossivel !== undefined &&
+            m.ganhos > 0 && m.poupancasPossivel > 0) {
+          var seg = document.createElement("i");
+          seg.className = "yseg";
+          seg.style.height = Math.min(100, (m.poupancasPossivel / m.ganhos) * 100) + "%";
+          bar.appendChild(seg);
+        }
+        var lab = document.createElement("span");
+        lab.className = "ylab";
+        lab.textContent = MONTHS_SHORT[idx];
+        col.appendChild(bar); col.appendChild(lab);
+        col.addEventListener("click", function () {
+          state.resumoMonth = idx + 1;
+          state.resumoTouched = true;
+          setResumoMode("month");
+        });
+        els.yearChart.appendChild(col);
+      });
+      els.rYearTenhosVal.textContent = rMoney(totals.tenhosGasto || 0);
+      els.rYearQuerosVal.textContent = rMoney(totals.querosGasto || 0);
+      els.rYearTenhosLine.textContent = boxLine(totals.tenhosGasto, totals.tenhosLimite, totals.tenhosSobra, incomeKnown);
+      els.rYearQuerosLine.textContent = boxLine(totals.querosGasto, totals.querosLimite, totals.querosSobra, incomeKnown);
+      fillCats(els.resumoCatsYear, data.categories,
+        data.categories.map(function (c) { return c.total || 0; }));
+    }
+
+    // Fundo de emergência (linha 33-36 do Resumo).
+    var em = data.emergency || {};
+    els.emObjetivo.textContent = (em.objetivo === null || em.objetivo === undefined) ? "—" : rMoney(em.objetivo);
+    els.emGuardado.textContent = (em.guardado === null || em.guardado === undefined) ? "—" : rMoney(em.guardado);
+    els.emFalta.textContent = (em.falta === null || em.falta === undefined) ? "—" : rMoney(em.falta);
+    els.emNote.textContent = data.source === "sheet"
+      ? "Lidos da tua Sheet. O valor já guardado escreve-se no Resumo."
+      : "Com os registos do telemóvel dá para estimar o objetivo; o valor já guardado lê-se da Sheet.";
+
+    els.resumoSource.textContent = data.source === "sheet"
+      ? "Valores calculados pela tua Sheet" +
+        (data.pendingCount > 0 ? " · inclui " + data.pendingCount + (data.pendingCount === 1 ? " registo" : " registos") + " por sincronizar" : "")
+      : "Valores só dos registos deste telemóvel. Liga a tua Sheet para veres também os escritos à mão, os limites e o fundo de emergência.";
+  }
+
+  function setResumoMode(mode) {
+    state.resumoMode = mode;
+    renderResumo();
+  }
+
+  function refreshResumo() {
+    renderResumo();
+    if (!CORE.endpoint()) return;
+    CORE.fetchResumo().then(function (r) {
+      if (r.ok && r.data) {
+        state.resumoNeedsUpdate = null;
+        if (!state.resumoTouched && r.data.year) state.resumoYear = r.data.year;
+      } else if (r.needsUpdate) {
+        state.resumoNeedsUpdate = r.error;
+      }
+      renderResumo();
+    });
+  }
+
+  els.resumoModeMonth.addEventListener("click", function () { setResumoMode("month"); });
+  els.resumoModeYear.addEventListener("click", function () { setResumoMode("year"); });
+  els.resumoPrev.addEventListener("click", function () {
+    state.resumoTouched = true;
+    if (state.resumoMode === "year") state.resumoYear -= 1;
+    else if (state.resumoMonth > 1) state.resumoMonth -= 1;
+    else { state.resumoMonth = 12; state.resumoYear -= 1; }
+    renderResumo();
+  });
+  els.resumoNext.addEventListener("click", function () {
+    state.resumoTouched = true;
+    if (state.resumoMode === "year") state.resumoYear += 1;
+    else if (state.resumoMonth < 12) state.resumoMonth += 1;
+    else { state.resumoMonth = 1; state.resumoYear += 1; }
+    renderResumo();
+  });
+  els.resumoPeriodText.parentNode.addEventListener("click", function () {
+    state.pickerTarget = "resumo";
+    state.pickerYear = state.resumoYear;
+    renderMonthGrid();
+    els.monthOverlay.hidden = false;
+  });
+
   function renderDynamic() {
+    renderResumo();
     renderMonthSummary();
     renderEntries();
     renderSyncStatus();

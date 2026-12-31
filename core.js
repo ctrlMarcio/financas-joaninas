@@ -22,6 +22,8 @@
   var LAST_KEY = "joaninas.lastSelection.v2";
   var CONN_KEY = "joaninas.connection.v1"; // {endpoint, secret} só neste telemóvel
   var YEAR_KEY = "joaninas.sheetYear.v1"; // ano lido da Sheet, em cache
+  var SUMMARY_KEY = "joaninas.monthSummary.v1"; // totais do mês lidos da Sheet
+  var PCTS_KEY = "joaninas.sheetPcts.v1"; // percentagens de Definições, em cache
   var DELETES_KEY = "joaninas.pendingDeletes.v1"; // ids a apagar na Sheet
 
   var CATEGORIES = CFG.categories || [];
@@ -176,6 +178,8 @@
   function clearConnection() {
     removeKey(CONN_KEY);
     removeKey(YEAR_KEY); // o ano era dessa Sheet
+    removeKey(SUMMARY_KEY);
+    removeKey(PCTS_KEY);
   }
 
   // ---------- ano da Sheet (Definições!B6), lido/cacheado ----------
@@ -367,6 +371,9 @@
         }
         persistEntries();
         notify();
+        // A Sheet já conta este registo: reler o mês para o total
+        // não ficar atrás do que foi guardado (sem bloquear a cadeia).
+        if (endpoint()) refreshMonth(currentMonthKey());
         return true;
       }
       throw { kind: "server", code: data.error };
@@ -422,6 +429,7 @@
         removePendingDelete(id);
         deleteState[id] = { confirmed: true };
         notify();
+        if (endpoint()) refreshMonth(currentMonthKey());
         return true;
       }
       throw { kind: "server", code: data.error };
@@ -448,6 +456,9 @@
       return flushDeletesNow().then(flushEntriesNow).then(function () {
         if (pendingWork() === 0) lastSyncError = "";
         notify();
+        // Os totais da Sheet mudaram com estes envios: reler o mês
+        // (sem bloquear a cadeia — o refresh avisa quando chegar).
+        if (endpoint()) refreshMonth(currentMonthKey());
       });
     });
   }
@@ -566,6 +577,147 @@
     });
   }
 
+  // ---------- totais do mês: Resumo/Definições quando ligada ----------
+  //
+  // Ligada: lê GANHOS/TENHOS/QUEROS do Resumo (conta também o que ela
+  // escreveu à mão na Sheet) e soma-lhe apenas os registos do mês que
+  // ainda NÃO foram confirmados na Sheet — os já sincronizados já
+  // estão nos totais, por isso nunca contam duas vezes.
+  // Sem ligação (ou sem leitura): totais dos registos do telemóvel;
+  // os limites só aparecem quando os ganhos do mês são conhecidos.
+
+  function currentMonthKey() {
+    var t = todayParts();
+    return t.y + "-" + String(t.m).padStart(2, "0");
+  }
+
+  function monthKeyOfISO(iso) {
+    var p = String(iso || "").split("-");
+    return p.length >= 2 ? p[0] + "-" + p[1] : null;
+  }
+
+  function numOrNull(v) {
+    if (v === null || v === undefined || v === "") return null;
+    var n = Number(v);
+    return isFinite(n) ? n : null;
+  }
+
+  function loadSummaryCache() {
+    var c = load(SUMMARY_KEY, null);
+    return c && typeof c === "object" && c.data ? c : null;
+  }
+
+  function loadPcts() {
+    var p = load(PCTS_KEY, null);
+    return p && typeof p === "object" ? p : null;
+  }
+
+  function saveSummaryCache(monthKey, data) {
+    save(SUMMARY_KEY, { key: monthKey, data: data, fetchedAt: Date.now() });
+    if (data && data.pcts) save(PCTS_KEY, data.pcts);
+  }
+
+  function fetchSummary(monthKey) {
+    var ep = endpoint();
+    if (!ep) return Promise.resolve(null);
+    var parts = String(monthKey || "").split("-");
+    var year = parseInt(parts[0], 10);
+    var month = parseInt(parts[1], 10);
+    if (!(year > 0 && month >= 1 && month <= 12)) return Promise.resolve(null);
+    var sep = ep.indexOf("?") === -1 ? "?" : "&";
+    var url = ep + sep + "action=summary&secret=" + encodeURIComponent(sharedSecret()) +
+      "&year=" + year + "&month=" + month;
+    return fetchWithTimeout(url, { method: "GET", redirect: "follow" }, 10000)
+      .then(readJson)
+      .then(function (data) {
+        if (data.ok === true) {
+          saveSummaryCache(monthKey, data);
+          if (data.year) setSheetYear(data.year);
+          notify();
+          return data;
+        }
+        return null;
+      })
+      .catch(function () { return null; }); // fica o cache/telefone
+  }
+
+  function refreshMonth(monthKey) {
+    return fetchSummary(monthKey || currentMonthKey());
+  }
+
+  function getMonthOverview(monthKey) {
+    monthKey = monthKey || currentMonthKey();
+
+    var pending = { ganhos: 0, tenhos: 0, queros: 0, count: 0 };
+    var phone = { ganhos: 0, tenhos: 0, queros: 0, incomeEntries: 0 };
+    entries.forEach(function (e) {
+      if (monthKeyOfISO(e.date) !== monthKey) return;
+      if (isIncome(e)) {
+        phone.ganhos += e.amount;
+        phone.incomeEntries++;
+      } else if (e.box === "TENHOS") phone.tenhos += e.amount;
+      else if (e.box === "QUEROS") phone.queros += e.amount;
+      if (e.sync !== "synced" && eligible(e)) {
+        pending.count++;
+        if (isIncome(e)) pending.ganhos += e.amount;
+        else if (e.box === "TENHOS") pending.tenhos += e.amount;
+        else if (e.box === "QUEROS") pending.queros += e.amount;
+      }
+    });
+
+    var cache = loadSummaryCache();
+    var sheetData = (endpoint() && cache && cache.key === monthKey) ? cache.data : null;
+    var pcts = (sheetData && sheetData.pcts) ? sheetData.pcts : loadPcts();
+
+    if (sheetData) {
+      var ganhos = numOrNull(sheetData.ganhos);
+      var tenhosLimite = numOrNull(sheetData.tenhosLimite);
+      var querosLimite = numOrNull(sheetData.querosLimite);
+      if (tenhosLimite === null && ganhos !== null && pcts && numOrNull(pcts.tenhos) !== null) {
+        tenhosLimite = ganhos * pcts.tenhos;
+      }
+      if (querosLimite === null && ganhos !== null && pcts && numOrNull(pcts.queros) !== null) {
+        querosLimite = ganhos * pcts.queros;
+      }
+      var poup = numOrNull(sheetData.poupancasPossivel);
+      return {
+        monthKey: monthKey,
+        source: "sheet",
+        ganhos: ganhos === null ? pending.ganhos : ganhos + pending.ganhos,
+        incomeKnown: ganhos !== null || phone.incomeEntries > 0,
+        tenhosGasto: (numOrNull(sheetData.tenhosGasto) || 0) + pending.tenhos,
+        querosGasto: (numOrNull(sheetData.querosGasto) || 0) + pending.queros,
+        tenhosLimite: tenhosLimite,
+        querosLimite: querosLimite,
+        poupancasPossivel: poup === null ? null
+          : poup + pending.ganhos - pending.tenhos - pending.queros,
+        pctPoupada: numOrNull(sheetData.pctPoupada),
+        pcts: pcts,
+        pendingCount: pending.count,
+        fetchedAt: cache.fetchedAt || null,
+      };
+    }
+
+    var phoneIncomeKnown = phone.incomeEntries > 0;
+    return {
+      monthKey: monthKey,
+      source: "phone",
+      ganhos: phone.ganhos,
+      incomeKnown: phoneIncomeKnown,
+      tenhosGasto: phone.tenhos,
+      querosGasto: phone.queros,
+      tenhosLimite: (phoneIncomeKnown && pcts && numOrNull(pcts.tenhos) !== null)
+        ? phone.ganhos * pcts.tenhos : null,
+      querosLimite: (phoneIncomeKnown && pcts && numOrNull(pcts.queros) !== null)
+        ? phone.ganhos * pcts.queros : null,
+      poupancasPossivel: phoneIncomeKnown ? phone.ganhos - phone.tenhos - phone.queros : null,
+      pctPoupada: null,
+      pcts: pcts,
+      pendingCount: pending.count,
+      fetchedAt: null,
+    };
+  }
+
   // ---------- última seleção (só ajuda de ecrã) ----------
 
   function loadLastSelection() { return load(LAST_KEY, {}); }
@@ -600,6 +752,10 @@
     getSheetYear: getSheetYear,
     testConnection: testConnection,
     refreshYear: refreshYear,
+    currentMonthKey: currentMonthKey,
+    getMonthOverview: getMonthOverview,
+    refreshMonth: refreshMonth,
+    fetchSummary: fetchSummary,
     syncEntry: syncEntry,
     flushAll: flushAll,
     removeEntry: removeEntry,

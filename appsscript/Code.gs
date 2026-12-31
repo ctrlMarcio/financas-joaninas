@@ -70,15 +70,66 @@ function readSheetYear(ss) {
   return isFinite(year) && year > 0 ? Math.floor(year) : null;
 }
 
+function numOrNull(v) {
+  if (v === "" || v === null || v === undefined) return null;
+  var n = Number(v);
+  return isFinite(n) ? n : null;
+}
+
+/**
+ * Totais do mês lidos do Resumo e das Definições (só leitura):
+ * GET ?action=summary&secret=...&month=1..12
+ * Lê GANHOS (linha 5), TENHOS gasto (8) e limite (7), QUEROS gasto
+ * (12) e limite (11), poupança possível (16) e % poupada (17) da
+ * coluna do mês (B..M), mais as percentagens de Definições!B2:B4.
+ * Como lê do Resumo, conta também os valores/linhas que ela tiver
+ * escrito à mão. Exige sempre a secret certa.
+ */
+function handleSummary(ss, params) {
+  var secret = getSecret();
+  if (!secret || String(params.secret || "") !== secret) {
+    return fail("bad_secret");
+  }
+  var month = Number(params.month);
+  if (!isFinite(month) || month < 1 || month > 12 || Math.floor(month) !== month) {
+    return fail("bad_request");
+  }
+  var resumo = ss.getSheetByName(RESUMO_SHEET);
+  var defs = ss.getSheetByName(DEFINICOES_SHEET);
+  if (!resumo || !defs) return fail("sheet_not_found");
+
+  var col = month + 1; // B=2 (janeiro) .. M=13 (dezembro)
+  function cell(row) { return numOrNull(resumo.getRange(row, col).getValue()); }
+  function pct(row) { return numOrNull(defs.getRange(row, 2).getValue()); }
+
+  return json({
+    ok: true,
+    year: readSheetYear(ss),
+    month: month,
+    ganhos: cell(5),
+    tenhosGasto: cell(8),
+    tenhosLimite: cell(7),
+    querosGasto: cell(12),
+    querosLimite: cell(11),
+    poupancasPossivel: cell(16),
+    pctPoupada: cell(17),
+    pcts: { tenhos: pct(2), queros: pct(3), poupancas: pct(4) },
+  });
+}
+
 /**
  * Teste de ligação (só leitura — nunca escreve nada na Sheet):
  * GET ?action=ping&secret=... confirma endereço + palavra-passe e
  * devolve o ano. Sem secret no pedido, responde só serviço/ano
  * (para abrires o /exec no browser e veres que está vivo).
+ * GET ?action=summary&secret=...&month=.. devolve os totais do mês.
  */
 function doGet(e) {
   var ss = getSpreadsheet();
   var params = (e && e.parameter) || {};
+  if (params.action === "summary") {
+    return handleSummary(ss, params);
+  }
   var secret = getSecret();
   if (secret && "secret" in params && String(params.secret || "") !== secret) {
     return fail("bad_secret");

@@ -1,7 +1,12 @@
-// O meu dinheiro — camada de ecrã (markup/estilo à parte).
-// Toda a lógica de dados, armazenamento e sincronização vive em
-// core.js (window.JoaninasCore); este ficheiro só desenha e liga
-// botões. Se o aspeto mudar, este ficheiro é o que se reescreve.
+// O meu dinheiro — ecrã Festa (camada de interface).
+// Dados, armazenamento e sincronização vivem em core.js
+// (window.JoaninasCore); este ficheiro só desenha e liga botões.
+//
+// Valor sem teclado do iOS: o montante edita-se num teclado próprio
+// de cêntimos (dígitos → 1, 2, 5, 0 = 12,50 €), com botões rápidos
+// +1/+5/+10/+20 €. O teclado do sistema nunca abre para o valor,
+// por isso nunca cobre as categorias nem o Guardar — e o Guardar
+// fica fixo no fundo do ecrã enquanto se faz scroll.
 
 (function () {
   "use strict";
@@ -9,20 +14,68 @@
   var CORE = window.JoaninasCore;
   var CFG = window.JOANINAS_CONFIG || {};
   var HINT_KEY = "joaninas.installHintDismissed.v1";
+  var MAX_CENTS = 99999999; // 999 999,99 €
 
   var BOXES = [
-    { key: "TENHOS", title: "Tenhos" },
-    { key: "QUEROS", title: "Queros" },
+    { key: "TENHOS", title: "Tenhos · essenciais" },
+    { key: "QUEROS", title: "Queros · os mimos" },
   ];
 
+  // Ícones próprios (SVG) e cores por categoria — nada de emojis.
+  var CAT_ICON = {
+    "Renda": "i-renda",
+    "Faturas": "i-faturas",
+    "Supermercado": "i-supermercado",
+    "Transportes / combustível": "i-transportes",
+    "Saúde": "i-saude",
+    "Outros necessários": "i-outros-necessarios",
+    "Comer fora / cafés": "i-comer",
+    "Hobbies": "i-hobbies",
+    "Concertos / cultura": "i-concertos",
+    "Roupa / acessórios": "i-roupa",
+    "Viagens": "i-viagens",
+    "Outros queros": "i-outros-queros",
+  };
+  var CAT_STYLE = {
+    "Renda": { bg: "var(--renda)", fg: "#A74F2A" },
+    "Faturas": { bg: "var(--faturas)", fg: "#8A6414" },
+    "Supermercado": { bg: "var(--super)", fg: "#B02A44" },
+    "Transportes / combustível": { bg: "var(--transp)", fg: "#2B5F8F" },
+    "Saúde": { bg: "var(--saude)", fg: "#1F7A63" },
+    "Outros necessários": { bg: "var(--box)", fg: "#6B4FA1" },
+    "Comer fora / cafés": { bg: "var(--comer)", fg: "#9A5B1E" },
+    "Hobbies": { bg: "var(--hobbies)", fg: "#4C772D" },
+    "Concertos / cultura": { bg: "var(--concert)", fg: "#B02A5E" },
+    "Roupa / acessórios": { bg: "var(--roupa)", fg: "#42509E" },
+    "Viagens": { bg: "var(--viagens)", fg: "#14736B" },
+    "Outros queros": { bg: "var(--queros)", fg: "#896711" },
+  };
+  function catStyle(name) {
+    return CAT_STYLE[name] || { bg: "var(--box)", fg: "#26215C" };
+  }
+  function catIcon(name) { return CAT_ICON[name] || "i-outros-queros"; }
+  function svgUse(id) {
+    var holder = document.createElement("span");
+    holder.innerHTML = '<svg aria-hidden="true"><use href="#' + id + '"/></svg>';
+    return holder;
+  }
+
   var els = {
+    viewHome: document.getElementById("viewHome"),
+    viewAdd: document.getElementById("viewAdd"),
+    viewHistory: document.getElementById("viewHistory"),
+    viewSettings: document.getElementById("settingsScreen"),
     form: document.getElementById("quickAdd"),
+    addTitle: document.getElementById("addTitle"),
     modeExpense: document.getElementById("modeExpense"),
     modeIncome: document.getElementById("modeIncome"),
     amount: document.getElementById("amount"),
+    amountVal: document.getElementById("amountVal"),
     amountLabel: document.getElementById("amountLabel"),
     amountError: document.getElementById("amountError"),
     currency: document.getElementById("currencySymbol"),
+    chips: document.getElementById("chips"),
+    keypad: document.getElementById("keypad"),
     categoryBlock: document.getElementById("categoryBlock"),
     categoryGroups: document.getElementById("categoryGroups"),
     description: document.getElementById("description"),
@@ -33,15 +86,33 @@
     yearWarning: document.getElementById("yearWarning"),
     syncStatus: document.getElementById("syncStatus"),
     retrySync: document.getElementById("retrySync"),
+    homeStatus: document.querySelector(".statusbar"),
+    hero: document.querySelector(".hero"),
+    heroPiggyWrap: document.getElementById("heroPiggyWrap"),
+    monthLabel: document.getElementById("monthLabel"),
+    ganhosSub: document.getElementById("ganhosSub"),
+    limitLine: document.getElementById("limitLine"),
     saveBtn: document.getElementById("saveBtn"),
+    saveLabel: document.getElementById("saveLabel"),
     sumGanhos: document.getElementById("sumGanhos"),
     sumTenhos: document.getElementById("sumTenhos"),
     sumQueros: document.getElementById("sumQueros"),
     openSettings: document.getElementById("openSettings"),
-    settingsScreen: document.getElementById("settingsScreen"),
     settingsBack: document.getElementById("settingsBack"),
+    addBack: document.getElementById("addBack"),
+    historyBack: document.getElementById("historyBack"),
+    viewAllBtn: document.getElementById("viewAllBtn"),
+    newExpenseBtn: document.getElementById("newExpenseBtn"),
+    newIncomeBtn: document.getElementById("newIncomeBtn"),
     entryList: document.getElementById("entryList"),
+    recentList: document.getElementById("recentList"),
+    historySub: document.getElementById("historySub"),
     emptyState: document.getElementById("emptyState"),
+    emptyHistory: document.getElementById("emptyHistory"),
+    connDot: document.getElementById("connDot"),
+    connLine: document.getElementById("connLine"),
+    connWhen: document.getElementById("connWhen"),
+    connHelp: document.getElementById("connHelp"),
     toast: document.getElementById("toast"),
     toastText: document.getElementById("toastText"),
     toastUndo: document.getElementById("toastUndo"),
@@ -69,26 +140,153 @@
     try { localStorage.setItem(HINT_KEY, "true"); } catch (e) { /* sem acesso */ }
   }
 
-  // ---------- modo Gasto/Ganho (ecrã básico, sem categoria no Ganho) ----------
+  // ---------- formatação pt-PT ----------
+
+  var NNBSP = " "; // espaço simples (os valores são nowrap)
+  function groupInt(intPart) {
+    return String(intPart).replace(/\B(?=(\d{3})+(?!\d))/g, NNBSP);
+  }
+  function fmtNum(amount) {
+    var parts = Number(amount || 0).toFixed(2).split(".");
+    return groupInt(parts[0]) + "," + parts[1];
+  }
+  function fmtCents(cents) {
+    var intPart = Math.floor(cents / 100);
+    var dec = String(cents % 100).padStart(2, "0");
+    return groupInt(intPart) + "," + dec;
+  }
+  function fmtMoney(amount) {
+    return fmtNum(amount) + " " + (CFG.currencySymbol || "€");
+  }
+
+  // Nomes de meses/dias em pt-PT fixos na app (não dependem dos
+  // dados de locale do aparelho, que variam entre Safari e Chrome).
+  var MONTHS_LONG = ["janeiro", "fevereiro", "março", "abril", "maio", "junho",
+    "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
+  var MONTHS_SHORT = ["jan", "fev", "mar", "abr", "mai", "jun",
+    "jul", "ago", "set", "out", "nov", "dez"];
+  var WEEKDAYS_LONG = ["domingo", "segunda-feira", "terça-feira", "quarta-feira",
+    "quinta-feira", "sexta-feira", "sábado"];
+  var WEEKDAYS_SHORT = ["dom", "seg", "ter", "qua", "qui", "sex", "sáb"];
+
+  function dateParts(iso) {
+    var p = String(iso || "").split("-");
+    if (p.length !== 3) return null;
+    var y = Number(p[0]), m = Number(p[1]), d = Number(p[2]);
+    return { y: y, m: m, d: d, wd: new Date(y, m - 1, d).getDay() };
+  }
+  function monthNameLong() {
+    return MONTHS_LONG[CORE.todayParts().m - 1];
+  }
+  function relativeDay(iso) {
+    var parts = dateParts(iso);
+    if (!parts) return CORE.fmtDate(iso);
+    var date = new Date(parts.y, parts.m - 1, parts.d);
+    var t = CORE.todayParts();
+    var today = new Date(t.y, t.m - 1, t.d);
+    var diff = Math.round((date - today) / 86400000);
+    if (diff === 0) return "hoje";
+    if (diff === -1) return "ontem";
+    if (diff === 1) return "amanhã";
+    return WEEKDAYS_LONG[parts.wd] + ", " + parts.d + " " + MONTHS_SHORT[parts.m - 1];
+  }
+
+  // ---------- navegação entre ecrãs ----------
+
+  var views = {
+    home: els.viewHome,
+    add: els.viewAdd,
+    history: els.viewHistory,
+    settings: els.viewSettings,
+  };
+  function showView(name) {
+    Object.keys(views).forEach(function (key) {
+      views[key].hidden = key !== name;
+    });
+    window.scrollTo(0, 0);
+    if (name === "home") CORE.refreshMonth();
+    renderDynamic();
+  }
+
+  els.openSettings.addEventListener("click", function () { showView("settings"); });
+  els.settingsBack.addEventListener("click", function () { showView("home"); });
+  els.addBack.addEventListener("click", function () { showView("home"); });
+  els.historyBack.addEventListener("click", function () { showView("home"); });
+  els.viewAllBtn.addEventListener("click", function () { showView("history"); });
+  els.newExpenseBtn.addEventListener("click", function () {
+    setMode("expense");
+    showView("add");
+  });
+  els.newIncomeBtn.addEventListener("click", function () {
+    setMode("income");
+    showView("add");
+  });
+
+  // ---------- modo Gasto/Ganho ----------
 
   function setMode(mode) {
     state.mode = mode === "income" ? "income" : "expense";
     var income = state.mode === "income";
-    els.modeExpense.classList.toggle("on", !income);
-    els.modeIncome.classList.toggle("on", income);
+    els.modeExpense.className = "sw" + (!income ? " on-gas" : " dim");
+    els.modeIncome.className = "sw" + (income ? " on-gan" : " dim");
     els.modeExpense.setAttribute("aria-pressed", String(!income));
     els.modeIncome.setAttribute("aria-pressed", String(income));
+    els.addTitle.textContent = income ? "Novo ganho" : "Novo gasto";
     els.categoryBlock.hidden = income;
     els.amountLabel.textContent = income ? "Quanto entrou?" : "Quanto foi?";
     els.descLabel.textContent = income ? "De onde veio?" : "Descrição";
-    els.description.placeholder = income ? "Ex.: salário, uma venda…" : "Ex.: compras da semana";
-    els.saveBtn.textContent = income ? "Guardar ganho" : "Guardar gasto";
+    els.description.placeholder = income ? "De onde veio? (opcional)" : "Descrição (opcional)";
+    els.description.setAttribute("aria-label", income ? "De onde veio?" : "Descrição");
+    els.saveLabel.textContent = income ? "Guardar ganho" : "Guardar gasto";
   }
 
   els.modeExpense.addEventListener("click", function () { setMode("expense"); });
   els.modeIncome.addEventListener("click", function () { setMode("income"); });
 
-  // ---------- render ----------
+  // ---------- valor: teclado próprio de cêntimos ----------
+
+  function centsNow() {
+    var v = CORE.parseAmount(els.amount.value);
+    return v ? Math.round(v * 100) : 0;
+  }
+  function renderAmount() {
+    els.amountVal.textContent = fmtCents(centsNow());
+  }
+  function setCents(cents) {
+    var c = Math.max(0, Math.min(MAX_CENTS, Math.round(cents)));
+    els.amount.value = c === 0 ? "" : fmtCents(c);
+    renderAmount();
+  }
+  function keyDigit(d) {
+    var next = String(centsNow()) + String(d);
+    if (next.length > 8) return;
+    setCents(parseInt(next, 10) || 0);
+  }
+  function keyBack() { setCents(Math.floor(centsNow() / 10)); }
+
+  els.keypad.addEventListener("click", function (ev) {
+    var btn = ev.target.closest ? ev.target.closest("[data-key]") : null;
+    if (!btn) return;
+    var key = btn.getAttribute("data-key");
+    if (key === "back") keyBack();
+    else if (key === "clear") setCents(0);
+    else keyDigit(key);
+  });
+  els.chips.addEventListener("click", function (ev) {
+    var btn = ev.target.closest ? ev.target.closest("[data-add]") : null;
+    if (!btn) return;
+    setCents(centsNow() + (parseInt(btn.getAttribute("data-add"), 10) || 0));
+  });
+  // Teclado físico (telemóvel usa o teclado próprio acima).
+  document.addEventListener("keydown", function (e) {
+    if (els.viewAdd.hidden) return;
+    var tag = e.target && e.target.tagName;
+    if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
+    if (/^[0-9]$/.test(e.key)) keyDigit(e.key);
+    else if (e.key === "Backspace") keyBack();
+  });
+
+  // ---------- render: categorias ----------
 
   function renderChips() {
     var names = CORE.categories.map(function (c) { return c.name; });
@@ -101,30 +299,32 @@
     BOXES.forEach(function (box) {
       var cats = CORE.categories.filter(function (c) { return c.box === box.key; });
       if (!cats.length) return;
-      var group = document.createElement("div");
-      group.className = "chip-group group-" + box.key.toLowerCase();
-
-      var title = document.createElement("p");
-      title.className = "chip-group-title";
-      title.textContent = box.title;
-      group.appendChild(title);
+      var label = document.createElement("span");
+      label.className = "grouplabel " + (box.key === "TENHOS" ? "t" : "q");
+      label.textContent = box.title;
+      els.categoryGroups.appendChild(label);
 
       var grid = document.createElement("div");
-      grid.className = "chips-grid";
+      grid.className = "grid";
       cats.forEach(function (cat) {
+        var style = catStyle(cat.name);
         var btn = document.createElement("button");
         btn.type = "button";
-        btn.className = "cat-tile" + (cat.name === state.category ? " on" : "");
+        btn.className = "tile" + (cat.name === state.category ? " sel" : "");
         btn.setAttribute("aria-pressed", String(cat.name === state.category));
-        var icon = document.createElement("span");
-        icon.className = "tile-icon";
-        icon.setAttribute("aria-hidden", "true");
-        icon.textContent = cat.icon;
-        var label = document.createElement("span");
-        label.className = "tile-name";
-        label.textContent = cat.name;
-        btn.appendChild(icon);
-        btn.appendChild(label);
+        btn.style.background = style.bg;
+        btn.style.setProperty("--tilefg", style.fg);
+        if (cat.name === state.category) {
+          var badge = document.createElement("span");
+          badge.className = "checkb";
+          badge.innerHTML = '<svg aria-hidden="true"><use href="#i-check"/></svg>';
+          btn.appendChild(badge);
+        }
+        btn.appendChild(svgUse(catIcon(cat.name)));
+        var nameEl = document.createElement("span");
+        nameEl.className = "tl";
+        nameEl.textContent = cat.name;
+        btn.appendChild(nameEl);
         btn.addEventListener("click", function () {
           state.category = cat.name;
           CORE.saveLastSelection(cat.name);
@@ -132,92 +332,151 @@
         });
         grid.appendChild(btn);
       });
-      group.appendChild(grid);
-      els.categoryGroups.appendChild(group);
+      els.categoryGroups.appendChild(grid);
     });
   }
 
+  // ---------- render: mês (Sheet quando ligada) ----------
+
   function renderMonthSummary() {
+    var ov = CORE.getMonthOverview();
     var t = CORE.todayParts();
-    var prefixISO = t.y + "-" + String(t.m).padStart(2, "0");
-    var totals = { TENHOS: 0, QUEROS: 0, GANHOS: 0 };
-    CORE.getEntries().forEach(function (e) {
-      if (!e.date || e.date.indexOf(prefixISO) !== 0) return;
-      if (CORE.isIncome(e)) totals.GANHOS += e.amount;
-      else if (e.box) totals[e.box] = (totals[e.box] || 0) + e.amount;
-    });
-    els.sumTenhos.textContent = CORE.formatMoney(totals.TENHOS);
-    els.sumQueros.textContent = CORE.formatMoney(totals.QUEROS);
-    if (els.sumGanhos) els.sumGanhos.textContent = CORE.formatMoney(totals.GANHOS);
+    els.monthLabel.textContent = (monthNameLong() + " " + t.y).toUpperCase();
+    var ganhosText = fmtNum(ov.ganhos || 0);
+    els.sumGanhos.textContent = ganhosText + " €";
+    els.hero.classList.toggle("many", ganhosText.length > 10);
+    els.ganhosSub.textContent = ov.incomeKnown
+      ? "Ganhos de " + monthNameLong()
+      : "Ganhos ainda por registar";
+    els.sumTenhos.innerHTML = fmtNum(ov.tenhosGasto) + " <small>€</small>";
+    els.sumQueros.innerHTML = fmtNum(ov.querosGasto) + " <small>€</small>";
+
+    var parts = [];
+    if (ov.incomeKnown && ov.querosLimite !== null && ov.querosLimite > 0) {
+      var pct = Math.round((ov.querosGasto / ov.querosLimite) * 100);
+      parts.push("Queros a <b>" + pct + "%</b> do limite · " + (pct <= 100 ? "respira!" : "sem stress"));
+    }
+    if (ov.pctPoupada !== null && ov.pctPoupada !== undefined) {
+      parts.push("poupanças: <b>" + Math.round(ov.pctPoupada * 100) + "%</b>");
+    }
+    if (parts.length) {
+      els.limitLine.innerHTML = parts.join(" · ");
+      els.limitLine.hidden = false;
+    } else {
+      els.limitLine.textContent = "";
+      els.limitLine.hidden = true;
+    }
+  }
+
+  // ---------- render: registos ----------
+
+  function entryRow(entry) {
+    var li = document.createElement("li");
+    li.className = "row";
+    var income = CORE.isIncome(entry);
+
+    var bubble = document.createElement("div");
+    bubble.className = "bubble";
+    bubble.setAttribute("aria-hidden", "true");
+    if (income) {
+      bubble.style.background = "var(--sun)";
+      var euro = document.createElement("span");
+      euro.className = "euro";
+      euro.textContent = "€";
+      bubble.appendChild(euro);
+    } else {
+      var style = catStyle(entry.category);
+      bubble.style.background = style.bg;
+      bubble.style.color = style.fg;
+      bubble.appendChild(svgUse(catIcon(entry.category)));
+    }
+
+    var main = document.createElement("div");
+    main.className = "meta";
+    var t1row = document.createElement("div");
+    t1row.className = "t1row";
+    var title = document.createElement("span");
+    title.className = "t1";
+    title.textContent = income ? (entry.description || "Ganho") : (entry.category || "Gasto");
+    t1row.appendChild(title);
+    var tag = document.createElement("span");
+    if (income) {
+      tag.className = "tag g";
+      tag.textContent = "Ganho";
+      t1row.appendChild(tag);
+    } else if (entry.box) {
+      tag.className = "tag " + (entry.box === "QUEROS" ? "q" : "t");
+      tag.textContent = entry.box;
+      t1row.appendChild(tag);
+    }
+    main.appendChild(t1row);
+    var sub = document.createElement("div");
+    sub.className = "t2";
+    var subParts = [];
+    if (!income && entry.description) subParts.push(entry.description);
+    subParts.push(relativeDay(entry.date));
+    sub.textContent = subParts.join(" · ");
+    main.appendChild(sub);
+
+    var right = document.createElement("div");
+    right.className = "row-right";
+    var amt = document.createElement("div");
+    amt.className = "amt" + (income ? " ganho" : "");
+    amt.innerHTML = (income ? "+" : "−") + fmtNum(entry.amount) + " <small>€</small>";
+    right.appendChild(amt);
+
+    if (CORE.needsSync(entry)) {
+      var pill = document.createElement("span");
+      pill.className = "pendpill";
+      pill.textContent = entry.syncError ? "por enviar" : "a enviar…";
+      pill.title = entry.syncError || "A aguardar sincronização com a Sheet";
+      right.appendChild(pill);
+    }
+
+    var del = document.createElement("button");
+    del.type = "button";
+    del.className = "delete-btn";
+    del.setAttribute("aria-label", "Apagar registo");
+    del.innerHTML = '<svg aria-hidden="true"><use href="#i-delete"/></svg>';
+    del.addEventListener("click", function () { deleteEntry(entry.id); });
+
+    li.appendChild(bubble);
+    li.appendChild(main);
+    li.appendChild(right);
+    li.appendChild(del);
+    return li;
   }
 
   function renderEntries() {
-    var limit = CFG.maxRecentShown || 30;
-    var shown = CORE.getEntries().slice(0, limit);
-    els.entryList.innerHTML = "";
-    els.emptyState.hidden = shown.length > 0;
-    shown.forEach(function (entry) {
-      var li = document.createElement("li");
-      li.className = "entry";
-      var income = CORE.isIncome(entry);
-
-      var bubble = document.createElement("div");
-      bubble.className = "entry-icon " + (income ? "ganho" : (entry.box === "QUEROS" ? "queros" : "tenhos"));
-      bubble.setAttribute("aria-hidden", "true");
-      bubble.textContent = income ? "💰" : CORE.iconOf(entry.category);
-
-      var main = document.createElement("div");
-      main.className = "entry-main";
-      var cat = document.createElement("div");
-      cat.className = "entry-cat";
-      cat.textContent = income ? (entry.description || "Ganho") : (entry.category || "Gasto");
-      var sub = document.createElement("div");
-      sub.className = "entry-sub";
-      var parts = [CORE.fmtDate(entry.date)];
-      if (!income && entry.description) parts.push(entry.description);
-      if (income) parts.push("ganho");
-      sub.textContent = parts.join(" · ");
-      main.appendChild(cat);
-      main.appendChild(sub);
-
-      var amt = document.createElement("div");
-      amt.className = "entry-amount" + (income ? " ganho" : "");
-      amt.textContent = (income ? "+ " : "") + CORE.formatMoney(entry.amount);
-
-      li.appendChild(bubble);
-      li.appendChild(main);
-      li.appendChild(amt);
-
-      if (CORE.needsSync(entry)) {
-        var dot = document.createElement("span");
-        dot.className = "pending-dot";
-        dot.title = entry.syncError || "A aguardar sincronização com a Sheet";
-        li.appendChild(dot);
-      }
-
-      var del = document.createElement("button");
-      del.type = "button";
-      del.className = "delete-btn";
-      del.textContent = "×";
-      del.setAttribute("aria-label", "Apagar registo");
-      del.addEventListener("click", function () { deleteEntry(entry.id); });
-      li.appendChild(del);
-
-      els.entryList.appendChild(li);
+    var all = CORE.getEntries();
+    els.recentList.innerHTML = "";
+    all.slice(0, 6).forEach(function (entry) {
+      els.recentList.appendChild(entryRow(entry));
     });
+    els.entryList.innerHTML = "";
+    all.forEach(function (entry) {
+      els.entryList.appendChild(entryRow(entry));
+    });
+    els.emptyState.hidden = all.length > 0;
+    els.emptyHistory.hidden = all.length > 0;
+    els.historySub.textContent = all.length
+      ? all.length + (all.length === 1 ? " registo guardado" : " registos guardados")
+      : "";
   }
 
   function renderSyncStatus() {
     if (!CORE.endpoint()) {
       els.syncStatus.textContent =
-        "Ainda não ligaste a tua Sheet (⚙️ lá em cima) — os registos ficam neste telemóvel.";
+        "Ainda não ligaste a tua Sheet — toca na roda dentada lá em cima. Os registos ficam neste telemóvel.";
       els.retrySync.hidden = true;
+      els.homeStatus.classList.remove("erro");
       return;
     }
     var pending = CORE.pendingWork();
     if (pending === 0) {
       els.syncStatus.textContent = "Sincronizado com a Sheet ✓";
       els.retrySync.hidden = true;
+      els.homeStatus.classList.remove("erro");
       return;
     }
     var entryPending = CORE.pendingEntryCount();
@@ -229,12 +488,31 @@
     var err = CORE.getLastSyncError();
     els.syncStatus.textContent = err ? err + " (" + waiting + ")" : waiting;
     els.retrySync.hidden = false;
+    els.homeStatus.classList.toggle("erro", !!err);
+  }
+
+  function renderConnCard() {
+    if (CORE.endpoint()) {
+      els.connDot.className = "live on";
+      els.connLine.textContent = "Ligada!";
+      var pending = CORE.pendingWork();
+      els.connWhen.textContent = pending
+        ? pending + (pending === 1 ? " por enviar" : " por enviar")
+        : "tudo enviado";
+      els.connHelp.textContent = "Os registos vão para a tua Google Sheet logo a seguir a guardares.";
+    } else {
+      els.connDot.className = "live";
+      els.connLine.textContent = "Sem ligação";
+      els.connWhen.textContent = "só neste telemóvel";
+      els.connHelp.textContent = "Liga a tua Google Sheet e os registos vão para lá logo a seguir a guardares.";
+    }
   }
 
   function renderDynamic() {
     renderMonthSummary();
     renderEntries();
     renderSyncStatus();
+    renderConnCard();
     updateDateBtn();
   }
 
@@ -243,7 +521,6 @@
     renderDynamic();
   }
 
-  // O core avisa quando os dados mudam (envios, apagamentos, ano novo).
   CORE.subscribe(renderDynamic);
 
   if (els.retrySync) {
@@ -294,6 +571,17 @@
     });
   }
 
+  // ---------- piggy celebra um guardar ----------
+
+  function celebratePiggy() {
+    var wrap = els.heroPiggyWrap;
+    if (!wrap) return;
+    wrap.classList.remove("hop");
+    void wrap.offsetWidth; // reinicia a animação
+    wrap.classList.add("hop");
+    setTimeout(function () { wrap.classList.remove("hop"); }, 750);
+  }
+
   // ---------- data ----------
 
   function fillToday() {
@@ -308,12 +596,19 @@
       els.yearWarning.hidden = true;
       return;
     }
-    els.dateBtnLabel.textContent = (v === CORE.todayISO() ? "Hoje · " : "") + CORE.fmtDate(v);
+    var parts = dateParts(v);
+    if (v === CORE.todayISO()) {
+      els.dateBtnLabel.textContent =
+        "Hoje · " + parts.d + " " + MONTHS_SHORT[parts.m - 1];
+    } else {
+      els.dateBtnLabel.textContent =
+        WEEKDAYS_SHORT[parts.wd] + " · " + parts.d + " " + MONTHS_SHORT[parts.m - 1];
+    }
     var year = parseInt(v.slice(0, 4), 10);
     var sheetYear = CORE.getSheetYear(); // lido da Sheet; null = ainda não se sabe
     if (sheetYear && year !== sheetYear) {
       els.yearWarning.textContent =
-        "Atenção: a tua Sheet está no ano " + sheetYear +
+        "A tua Sheet está no ano " + sheetYear +
         " (Definições). Um registo de " + year +
         " não entra nos meses do Resumo até mudares esse ano.";
       els.yearWarning.hidden = false;
@@ -340,7 +635,6 @@
     var amount = CORE.parseAmount(els.amount.value);
     if (amount === null) {
       els.amountError.hidden = false;
-      els.amount.focus();
       return;
     }
     els.amountError.hidden = true;
@@ -364,14 +658,16 @@
     CORE.addEntry(entry);
     CORE.syncEntry(entry);
 
+    els.amount.value = "";
+    renderAmount();
+    els.description.value = "";
+    fillToday();
+
+    showView("home");
+    celebratePiggy();
     showToast("Guardado ✓", function () {
       CORE.removeEntry(entry.id);
     });
-
-    els.amount.value = "";
-    els.description.value = "";
-    fillToday();
-    els.amount.focus();
   });
 
   // ---------- ligação à Sheet (só neste telemóvel) ----------
@@ -417,6 +713,7 @@
     showToast("Sheet ligada ✓");
     CORE.flushAll();
     CORE.refreshYear();
+    CORE.refreshMonth();
   });
 
   els.sheetClear.addEventListener("click", function () {
@@ -437,21 +734,12 @@
           "Respondeu ✓ — endereço e palavra-passe conferem." +
           (result.year ? " Ano da Sheet: " + result.year + "." : " Ano da Sheet ainda não se lê.")
         );
+        CORE.refreshMonth();
       } else {
         renderConnectionStatus("Não respondeu como devia: " + result.error);
       }
       renderDynamic();
     });
-  });
-
-  // Ecrã de definições (a ligação vive aqui, fora do ecrã principal).
-  els.openSettings.addEventListener("click", function () {
-    els.settingsScreen.hidden = false;
-    els.settingsBack.focus();
-  });
-  els.settingsBack.addEventListener("click", function () {
-    els.settingsScreen.hidden = true;
-    els.openSettings.focus();
   });
 
   // Link de ligação: appURL#sheet=<URL encoded>&secret=<secret encoded>
@@ -497,6 +785,7 @@
   }
   els.currency.textContent = CFG.currencySymbol || "€";
   setMode("expense");
+  setCents(0);
   fillToday();
   fillConnectionInputs();
   renderAll();
@@ -506,6 +795,7 @@
   if (CORE.endpoint()) {
     CORE.flushAll();
     CORE.refreshYear();
+    CORE.refreshMonth();
   }
   window.addEventListener("online", function () { CORE.flushAll(); });
 

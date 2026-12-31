@@ -1,6 +1,21 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
-  <rect width="512" height="512" rx="96" fill="#fff6e9"/>
-  <circle cx="356" cy="150" r="92" fill="#ffefbe"/>
-  <circle cx="150" cy="386" r="46" fill="#dcebe3"/>
-  <text x="50%" y="69%" font-family="Arial, Helvetica, sans-serif" font-size="330" font-weight="bold" fill="#1f4e46" text-anchor="middle">€</text>
+  <rect width="512" height="512" fill="#ECEAFF"/>
+  <circle cx="74" cy="92" r="13" fill="#FFC93C"/>
+  <circle cx="440" cy="76" r="10" fill="#FD79A8"/>
+  <circle cx="462" cy="420" r="14" fill="#2EC4B6"/>
+  <circle cx="52" cy="404" r="9" fill="#6C5CE7"/>
+  <circle cx="398" cy="128" r="6" fill="#6C5CE7" opacity=".7"/>
+  <circle cx="104" cy="168" r="6" fill="#FD79A8" opacity=".8"/>
+  <svg x="46" y="132" width="420" height="357" viewBox="0 0 120 102">
+    <g transform="rotate(-12 58 22)"><circle cx="58" cy="22" r="13" fill="#FFC93C" stroke="#26215C" stroke-width="2.5"/><text x="58" y="28" text-anchor="middle" font-size="15" font-weight="700" fill="#26215C" font-family="Fredoka,sans-serif">€</text></g>
+    <path d="M20 58q-9-2-7-11" fill="none" stroke="#26215C" stroke-width="3" stroke-linecap="round"/>
+    <rect x="36" y="82" width="11" height="13" rx="4" fill="#FFA8BC" stroke="#26215C" stroke-width="2.5"/>
+    <rect x="72" y="82" width="11" height="13" rx="4" fill="#FFA8BC" stroke="#26215C" stroke-width="2.5"/>
+    <path d="M80 40 L91 25 L96 45 Z" fill="#FFA8BC" stroke="#26215C" stroke-width="2.5" stroke-linejoin="round"/>
+    <ellipse cx="58" cy="63" rx="39" ry="28" fill="#FFA8BC" stroke="#26215C" stroke-width="2.8"/>
+    <path d="M47 39q11-6 22 0" fill="none" stroke="#26215C" stroke-width="2.5" stroke-linecap="round"/>
+    <path d="M63 60q6-7 12 0" fill="none" stroke="#26215C" stroke-width="2.8" stroke-linecap="round"/>
+    <ellipse cx="89" cy="67" rx="13" ry="10.5" fill="#FFC9D6" stroke="#26215C" stroke-width="2.5"/>
+    <circle cx="84.5" cy="67" r="1.9" fill="#26215C"/><circle cx="93.5" cy="67" r="1.9" fill="#26215C"/>
+  </svg>
 </svg>

@@ -63,6 +63,13 @@ preenche as células vazias do Resumo (§1, fim). Em concreto:
   coluna E fica intacta), por isso os intervalos do Resumo não
   mudam. Linhas que escreveste à mão não têm `_app_id` e **nunca**
   são encontradas nem tocadas.
+- **Totais do mês (só leitura):** `GET ?action=summary&secret=…&month=1..12`
+  devolve GANHOS, TENHOS/QUEROS gasto e limites, poupança possível
+  e % poupada lidos do **Resumo**, mais as percentagens de
+  **Definições!B2:B4**. É isto que a app mostra no Início quando
+  está ligada (somando só o que ainda não foi confirmado na Sheet,
+  para nunca contar duas vezes); fica em cache no telemóvel e, sem
+  ligação, a app usa os registos do telemóvel.
 - **Setup `ligarResumoAosGanhos()`** (corres uma vez no editor,
   §2): garante a folha Ganhos e, em `Resumo!B5:M5`, escreve a
   fórmula de soma dos Ganhos do mês **só nas células vazias**.
